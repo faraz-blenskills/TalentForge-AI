@@ -15,7 +15,6 @@ from urllib.parse import quote
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -23,12 +22,14 @@ from app import db
 from app.security import hash_password, session_secret, verify_password
 
 from . import agent as agent_mod
-from . import ai, improve, providers, store, styles, supa_auth, tailor
+from . import ai, employer, hiring, improve, openings, providers, store, styles, supa_auth, tailor
 from .doc_extract import extract_text
 from .export import resume_to_docx
 from .resume_score import score_resume
 from .resume_struct import empty_resume, normalize, parse_with_report
 from .supa_auth import supa
+from .web import (NeedLogin, current_user, flash, home_for, password_login_allowed, render, require_account,
+                  require_user)
 
 BASE = Path(__file__).resolve().parent
 ROOT = BASE.parent
@@ -56,57 +57,13 @@ app = FastAPI(title="TalentForge Portal", lifespan=lifespan)
 app.add_middleware(SessionMiddleware, secret_key=session_secret(ROOT), same_site="lax", max_age=60 * 60 * 8,
                    https_only=_HTTPS)
 app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
-templates = Jinja2Templates(directory=str(BASE / "templates"))
-
-
-def _fmt_dt(v: str | None) -> str:
-    return (v or "")[:16].replace("T", " ")
-
-
-templates.env.filters["dt"] = _fmt_dt
-templates.env.filters["score_class"] = lambda s: "good" if s >= 70 else "mid" if s >= 50 else "low"
-
-
-# --------------------------------------------------------------------------- helpers
-class NeedLogin(Exception):
-    def __init__(self, next_url: str = "/dashboard"):
-        self.next_url = next_url
+app.include_router(employer.router)
+app.include_router(openings.router)
 
 
 @app.exception_handler(NeedLogin)
 async def _need_login(request: Request, exc: NeedLogin):
     return RedirectResponse(f"/login?next={quote(exc.next_url)}", status_code=303)
-
-
-def current_user(request: Request) -> dict | None:
-    uid = request.session.get("uid")
-    return db.one("SELECT id, email, name, role FROM users WHERE id=?", (uid,)) if uid else None
-
-
-def require_user(request: Request) -> dict:
-    u = current_user(request)
-    if not u:
-        raise NeedLogin(str(request.url.path))
-    if u["role"] != "candidate":
-        raise HTTPException(403, "This portal is for candidates. Employer tools are not part of this release.")
-    return u
-
-
-def flash(request: Request, msg: str, kind: str = "info") -> None:
-    request.session.setdefault("flash", []).append([kind, msg])
-
-
-def _password_login_allowed() -> bool:
-    return os.environ.get("ALLOW_PASSWORD_LOGIN", "1") != "0"
-
-
-def render(request: Request, name: str, status_code: int = 200, **ctx) -> HTMLResponse:
-    ctx.setdefault("user", current_user(request))
-    ctx["flashes"] = request.session.pop("flash", [])
-    ctx["llm_on"] = ai.enabled()
-    ctx["supa_on"] = supa.enabled
-    ctx["allow_password"] = _password_login_allowed()
-    return templates.TemplateResponse(request, name, ctx, status_code=status_code)
 
 
 def _own_resume(user: dict, resume_id: int) -> dict:
@@ -143,6 +100,11 @@ def healthz():
 
 
 # --------------------------------------------------------------------------- landing + auth
+def _role_choice(value: str) -> str:
+    """Only these two roles can be picked at sign-up."""
+    return "employer" if value == "employer" else "candidate"
+
+
 @app.get("/", response_class=HTMLResponse)
 def landing(request: Request):
     return render(request, "landing.html", sources=providers.provider_status())
@@ -150,15 +112,16 @@ def landing(request: Request):
 
 @app.get("/register", response_class=HTMLResponse)
 def register_form(request: Request):
-    if not _password_login_allowed():
+    if not password_login_allowed():
         return RedirectResponse("/login", status_code=303)
-    return render(request, "register.html")
+    return render(request, "register.html", as_role=_role_choice(request.query_params.get("as", "")))
 
 
 @app.post("/register")
 def register(request: Request, name: str = Form(...), email: str = Form(...), password: str = Form(...),
-             consent: str = Form("")):
+             consent: str = Form(""), role: str = Form("candidate")):
     email = email.strip().lower()
+    role = _role_choice(role)
     errors = []
     if len(password) < 8:
         errors.append("Password must be at least 8 characters.")
@@ -171,38 +134,42 @@ def register(request: Request, name: str = Form(...), email: str = Form(...), pa
     if errors:
         for e in errors:
             flash(request, e, "error")
-        return RedirectResponse("/register", status_code=303)
+        return RedirectResponse("/register" + ("?as=employer" if role == "employer" else ""), status_code=303)
     uid = db.run("INSERT INTO users(email, name, password_hash, role, consent_at, created_at) VALUES (?,?,?,?,?,?)",
-                 (email, name.strip(), hash_password(password), "candidate", db.now(), db.now()))
-    db.audit(uid, "register", f"user:{uid}", "candidate")
+                 (email, name.strip(), hash_password(password), role, db.now(), db.now()))
+    db.audit(uid, "register", f"user:{uid}", role)
     request.session["uid"] = uid
-    return RedirectResponse("/dashboard", status_code=303)
+    return RedirectResponse(home_for({"role": role}), status_code=303)
 
 
 @app.get("/login", response_class=HTMLResponse)
 def login_form(request: Request):
-    if current_user(request):
-        return RedirectResponse("/dashboard", status_code=303)
+    u = current_user(request)
+    if u:
+        return RedirectResponse(home_for(u), status_code=303)
     step = request.query_params.get("step", "")
     otp_email = request.session.get("otp_email", "") if step == "code" else ""
-    return render(request, "login.html", next=request.query_params.get("next", ""), step=step, otp_email=otp_email)
+    return render(request, "login.html", next=request.query_params.get("next", ""), step=step, otp_email=otp_email,
+                  as_role=_role_choice(request.query_params.get("as", "")))
 
 
 @app.post("/login")
 def login(request: Request, email: str = Form(...), password: str = Form(...), next: str = Form("")):
-    if not _password_login_allowed():
+    if not password_login_allowed():
         flash(request, "Password sign-in is turned off. Use Google or an email code.", "error")
         return RedirectResponse("/login", status_code=303)
     u = db.one("SELECT * FROM users WHERE email=?", (email.strip().lower(),))
     if not u or not verify_password(password, u["password_hash"]):
         flash(request, "Incorrect email or password.", "error")
         return RedirectResponse("/login", status_code=303)
-    if u["role"] != "candidate":
-        flash(request, "This portal is for candidate accounts.", "error")
+    if u["role"] not in ("candidate", "employer"):
+        flash(request, "This account cannot sign in to the portal.", "error")
         return RedirectResponse("/login", status_code=303)
     request.session["uid"] = u["id"]
     db.audit(u["id"], "login", f"user:{u['id']}")
-    dest = next if next.startswith("/") and not next.startswith("//") else "/dashboard"
+    dest = next if next.startswith("/") and not next.startswith("//") else home_for(u)
+    if dest.startswith("/employer") != (u["role"] == "employer"):
+        dest = home_for(u)                       # never send someone into the other side's pages
     return RedirectResponse(dest, status_code=303)
 
 
@@ -242,7 +209,9 @@ def _site_url(request: Request) -> str:
 
 
 def _login_with_auth_user(request: Request, au: supa_auth.AuthUser) -> bool:
-    """Map a verified Supabase identity to our own users row (creating or linking it) and start a session."""
+    """Map a verified Supabase identity to our own users row (creating or linking it) and start a session.
+    The "I'm hiring" choice only applies to a brand-new account; an existing account keeps its role."""
+    wanted = _role_choice(request.session.get("signup_role", ""))
     u = db.one("SELECT * FROM users WHERE auth_uid=?", (au.uid,))
     if not u:
         u = db.one("SELECT * FROM users WHERE email=?", (au.email,))
@@ -254,14 +223,17 @@ def _login_with_auth_user(request: Request, au: supa_auth.AuthUser) -> bool:
         else:
             uid = db.run(
                 "INSERT INTO users(email, name, password_hash, role, consent_at, created_at, auth_uid) "
-                "VALUES (?,?,?,?,?,?,?)", (au.email, au.name, "!external", "candidate", db.now(), db.now(), au.uid))
-            u = {"id": uid, "role": "candidate"}
-            db.audit(uid, "register", f"user:{uid}", "candidate via supabase")
-    if u["role"] != "candidate":
-        flash(request, "This portal is for candidate accounts.", "error")
+                "VALUES (?,?,?,?,?,?,?)", (au.email, au.name, "!external", wanted, db.now(), db.now(), au.uid))
+            u = {"id": uid, "role": wanted}
+            db.audit(uid, "register", f"user:{uid}", f"{wanted} via supabase")
+    if u["role"] not in ("candidate", "employer"):
+        flash(request, "This account cannot sign in to the portal.", "error")
         return False
     request.session.clear()                    # new session on privilege change
     request.session["uid"] = u["id"]
+    if wanted == "employer" and u["role"] == "candidate":
+        flash(request, "This email already has a job-seeker account, so you are signed in to it. "
+                       "Use a different email for an employer account.", "warn")
     db.audit(u["id"], "login", f"user:{u['id']}", "supabase")
     return True
 
@@ -273,6 +245,7 @@ def auth_google(request: Request):
         return RedirectResponse("/login", status_code=303)
     verifier, challenge = supa_auth.new_pkce()
     request.session["pkce"] = verifier
+    request.session["signup_role"] = _role_choice(request.query_params.get("as", ""))
     return RedirectResponse(supa.google_url(f"{_site_url(request)}/auth/callback", challenge), status_code=303)
 
 
@@ -290,11 +263,12 @@ def auth_callback(request: Request):
         return RedirectResponse("/login", status_code=303)
     if not _login_with_auth_user(request, au):
         return RedirectResponse("/login", status_code=303)
-    return RedirectResponse("/dashboard", status_code=303)
+    return RedirectResponse(home_for(current_user(request)), status_code=303)
 
 
 @app.post("/auth/otp/request")
-def otp_request(request: Request, email: str = Form(...), name: str = Form("")):
+def otp_request(request: Request, email: str = Form(...), name: str = Form(""),
+                role: str = Form("candidate")):
     email = email.strip().lower()
     if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
         flash(request, "Please enter a valid email address.", "error")
@@ -313,6 +287,7 @@ def otp_request(request: Request, email: str = Form(...), name: str = Form("")):
     request.session["pkce"] = verifier             # lets the emailed link finish signing in on this browser
     request.session["otp_email"] = email
     request.session["otp_tries"] = 0
+    request.session["signup_role"] = _role_choice(role)
     flash(request, f"We emailed {email} a sign-in link. If the email also shows a 6-digit code you can type it "
                    "below instead. It expires in a few minutes.", "ok")
     return RedirectResponse("/login?step=code", status_code=303)
@@ -340,12 +315,14 @@ def otp_verify(request: Request, code: str = Form(...)):
         return RedirectResponse("/login", status_code=303)
     if not _login_with_auth_user(request, au):
         return RedirectResponse("/login", status_code=303)
-    return RedirectResponse("/dashboard", status_code=303)
+    return RedirectResponse(home_for(current_user(request)), status_code=303)
 
 
 # --------------------------------------------------------------------------- dashboard
 @app.get("/dashboard", response_class=HTMLResponse)
-def dashboard(request: Request, user: dict = Depends(require_user)):
+def dashboard(request: Request, user: dict = Depends(require_account)):
+    if user["role"] != "candidate":
+        return RedirectResponse(home_for(user), status_code=303)
     resumes = store.list_resumes(user["id"])
     best = max(resumes, key=lambda r: r["score"]) if resumes else None
     default = next((r for r in resumes if r["is_default"]), resumes[0] if resumes else None)
@@ -737,7 +714,7 @@ def applications(request: Request, user: dict = Depends(require_user)):
     cols = {}
     for st in ("saved", "applied", "interview", "offer", "rejected"):
         cols[st] = store.list_results(user["id"], status=st, limit=100)
-    return render(request, "applications.html", cols=cols)
+    return render(request, "applications.html", cols=cols, direct=hiring.candidate_applications(user["id"]))
 
 
 # --------------------------------------------------------------------------- settings

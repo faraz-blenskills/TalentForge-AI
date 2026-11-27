@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Company - TalentForge AI{% endblock %}
+{% block content %}
+<div class="head"><div class="grow"><p class="eyebrow">Employer</p><h1>{{ 'Company profile' if org else 'Set up your company' }}</h1>
+  <p class="muted">Candidates see the company name, industry and website on your job postings.</p></div></div>
+<div class="grid g2" style="align-items:start">
+  <form method="post" action="/employer/setup" class="card">
+    <label for="name">Company name</label><input id="name" type="text" name="name" value="{{ org.name if org }}" required maxlength="120">
+    <label for="industry">Industry</label><input id="industry" type="text" name="industry" value="{{ org.industry if org }}" maxlength="80">
+    <label for="size">Team size</label><input id="size" type="text" name="size" value="{{ org.size if org }}" placeholder="e.g. 51-200" maxlength="40">
+    <label for="website">Website</label><input id="website" type="text" name="website" value="{{ org.website if org }}" maxlength="200">
+    <p style="margin-top:20px"><button class="btn" type="submit">Save</button></p>
+  </form>
+  <div class="card">
+    <h3>Delete account</h3>
+    <p class="muted small">Removes your company, its job postings and every application made to them.</p>
+    <form method="post" action="/employer/delete">
+      <label for="confirm">Type DELETE to confirm</label><input id="confirm" type="text" name="confirm" autocomplete="off">
+      <p style="margin-top:14px"><button class="btn danger" type="submit">Delete company account</button></p>
+    </form>
+  </div>
+</div>
+{% endblock %}

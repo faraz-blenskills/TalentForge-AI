@@ -3,6 +3,22 @@
 {% block content %}
 <div class="head"><div class="grow"><p class="eyebrow">Tracker</p><h1>Applications</h1>
   <p class="muted">Jobs you saved or applied to. Move them along as things progress.</p></div></div>
+{% if direct %}
+<div class="card" style="margin-bottom:22px">
+  <h2>Applied on TalentForge</h2>
+  {% for a in direct %}
+  <div class="list-row" style="flex-wrap:wrap">
+    <div class="grow" style="min-width:220px"><h3>{{ a.title }}</h3>
+      <div class="muted small">{{ a.org_name }} · applied {{ a.applied_at[:10] }}</div>
+      {% if a.feedback %}<p class="small" style="margin:6px 0 0"><b>Feedback:</b> {{ a.feedback }}</p>{% endif %}</div>
+    <span class="tag {{ {'shortlisted':'ok','rejected':'miss','on_hold':'warn'}.get(a.status, '') }}">{{ a.label }}</span>
+    <form class="inline" method="post" action="/openings/applications/{{ a.id }}/withdraw" onsubmit="return confirm('Withdraw this application?')">
+      <button class="btn ghost sm">Withdraw</button></form>
+  </div>
+  {% endfor %}
+</div>
+<h2>Tracked from job agents</h2>
+{% endif %}
 <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">
   {% for st, label in [('saved','Saved'),('applied','Applied'),('interview','Interview'),('offer','Offer'),('rejected','Closed')] %}
   <div class="card tight" style="background:var(--paper)">

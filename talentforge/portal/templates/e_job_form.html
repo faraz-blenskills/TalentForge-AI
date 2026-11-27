@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if job else 'New' }} job - TalentForge AI{% endblock %}
+{% block content %}
+<div class="head"><div class="grow"><p class="eyebrow">Job posting</p><h1>{{ 'Edit job' if job else 'Post a job' }}</h1></div></div>
+{% if notice %}<div class="flash ok">{{ notice }}</div>{% endif %}
+<form method="post" action="/employer/jobs/save" class="card">
+  <input type="hidden" name="job_id" value="{{ job.id if job }}">
+  <label for="title">Job title</label><input id="title" type="text" name="title" value="{{ title }}" required maxlength="160">
+  <label for="description">Description</label>
+  <textarea id="description" name="description" rows="8" placeholder="Paste the job description, then use 'Extract skills' to fill in the required skills.">{{ description }}</textarea>
+  <p style="margin:10px 0 0"><button class="btn ghost sm" type="submit" name="action" value="extract" formnovalidate>Extract skills from description</button></p>
+  <div class="grid g3">
+    <div><label for="location">Location</label><input id="location" type="text" name="location" value="{{ location }}" maxlength="120"></div>
+    <div><label for="job_type">Type</label>
+      <select id="job_type" name="job_type">{% for t in job_types %}<option {{ 'selected' if job_type == t }}>{{ t }}</option>{% endfor %}</select></div>
+    <div><label for="min_years">Minimum years of experience</label><input id="min_years" type="number" step="0.5" min="0" max="20" name="min_years" value="{{ min_years }}"></div>
+  </div>
+  <label for="required">Required skills</label>
+  <textarea id="required" name="required" rows="2" placeholder="python:3, sql:3, docker:2">{{ required_text }}</textarea>
+  <div class="hint">Write skill:weight, where 3 is essential and 1 is minor.</div>
+  <label for="preferred">Preferred skills (optional)</label>
+  <input id="preferred" type="text" name="preferred" value="{{ preferred_text }}" placeholder="aws, redis">
+  <details class="hint"><summary>Skills the matching engine understands</summary>{{ all_skills|join(', ') }}</details>
+  <label for="status">Visibility</label>
+  <select id="status" name="status">
+    {% for v, l in [('open','Open - candidates can apply'),('draft','Draft - only you can see it'),('closed','Closed')] %}
+    <option value="{{ v }}" {{ 'selected' if status == v }}>{{ l }}</option>{% endfor %}
+  </select>
+  <p style="margin-top:22px"><button class="btn" type="submit" name="action" value="save">Save job</button>
+    <a class="btn ghost" href="/employer">Cancel</a></p>
+</form>
+{% endblock %}

@@ -12,6 +12,7 @@
       <a class="btn ghost" href="/login">Sign in</a>{% endif %}
     </div>
     <p class="hint">No auto-applying. No invented experience. You approve every change.</p>
+    {% if not user %}<p class="small">Hiring? <a href="/register?as=employer"><b>Post a job and review ranked applicants</b></a></p>{% endif %}
   </div>
   <div class="hero-art" aria-hidden="true">
     <div class="ha-stage">

@@ -12,18 +12,25 @@
 </head>
 <body>
 {% set path = request.url.path %}
+{% set hiring = user and user.role == 'employer' %}
+{% if hiring %}
+  {% set links = [('/employer', 'Overview', path != '/employer/setup' and path != '/employer/jobs/new'),
+                  ('/employer/jobs/new', 'Post a job', path == '/employer/jobs/new'),
+                  ('/employer/setup', 'Company', path == '/employer/setup')] %}
+{% else %}
+  {% set links = [('/dashboard', 'Home', path == '/dashboard'), ('/resumes', 'Resumes', path.startswith('/resumes')),
+                  ('/jobs', 'Jobs', path.startswith('/jobs')), ('/openings', 'Openings', path.startswith('/openings')),
+                  ('/applications', 'Applications', path.startswith('/applications'))] %}
+{% endif %}
 <header class="topbar noprint">
-  <a class="brand glass-pill" href="{{ '/dashboard' if user else '/' }}"><span class="brand-mark">T</span><span>Talent<b>Forge</b></span></a>
+  <a class="brand glass-pill" href="{{ ('/employer' if hiring else '/dashboard') if user else '/' }}"><span class="brand-mark">T</span><span>Talent<b>Forge</b></span></a>
   {% if user %}
   <nav class="nav glass-pill">
-    <a class="{{ 'active' if path == '/dashboard' }}" href="/dashboard">Home</a>
-    <a class="{{ 'active' if path.startswith('/resumes') }}" href="/resumes">Resumes</a>
-    <a class="{{ 'active' if path.startswith('/jobs') }}" href="/jobs">Jobs</a>
-    <a class="{{ 'active' if path.startswith('/applications') }}" href="/applications">Applications</a>
+    {% for href, label, on in links %}<a class="{{ 'active' if on }}" href="{{ href }}">{{ label }}</a>{% endfor %}
   </nav>
   <div class="account glass-pill">
     <span class="muted">{{ user.name.split(' ')[0] }}</span>
-    <a class="avatar" href="/settings" title="Settings" style="text-decoration:none">{{ user.name[:1]|upper }}</a>
+    <a class="avatar" href="{{ '/employer/setup' if hiring else '/settings' }}" title="Settings" style="text-decoration:none">{{ user.name[:1]|upper }}</a>
     <form class="inline" method="post" action="/logout"><button class="linkbtn">Sign out</button></form>
   </div>
   {% else %}
@@ -34,17 +41,14 @@
 </header>
 {% if user %}
 <nav class="mobile-nav glass-pill noprint">
-  <a class="{{ 'active' if path == '/dashboard' }}" href="/dashboard">Home</a>
-  <a class="{{ 'active' if path.startswith('/resumes') }}" href="/resumes">Resumes</a>
-  <a class="{{ 'active' if path.startswith('/jobs') }}" href="/jobs">Jobs</a>
-  <a class="{{ 'active' if path.startswith('/applications') }}" href="/applications">Tracker</a>
+  {% for href, label, on in links %}<a class="{{ 'active' if on }}" href="{{ href }}">{{ 'Tracker' if label == 'Applications' else label }}</a>{% endfor %}
 </nav>
 {% endif %}
 <main class="page {% block pageclass %}{% endblock %}">
   {% for kind, msg in flashes %}<div class="flash {{ kind }}">{{ msg }}</div>{% endfor %}
   {% block content %}{% endblock %}
 </main>
-<div class="footer noprint">TalentForge AI &middot; research prototype &middot; AI suggestions are advice; you decide what goes on your resume.</div>
+<div class="footer noprint">TalentForge AI &middot; research prototype &middot; AI suggestions are advice; people make the decisions.</div>
 {% block scripts %}{% endblock %}
 </body>
 </html>

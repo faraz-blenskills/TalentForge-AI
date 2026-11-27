@@ -1,0 +1,19 @@
+{% macro factor_bars(factors) -%}
+{% for f in factors %}
+<div class="check-row">
+  <div class="top"><span>{{ f.label }}</span><span>{{ f.points }} / {{ f.max_points }}</span></div>
+  <div class="bar"><i style="width: {{ (f.value * 100)|round|int }}%"></i></div>
+  <div class="muted small" style="margin-top:4px">{{ f.detail }}</div>
+</div>
+{% endfor %}
+{%- endmacro %}
+
+{% macro skill_tags(m, limit=6) -%}
+{% for i in m.matched[:limit] %}<span class="tag ok">{{ i.skill }}</span>{% endfor %}
+{% for i in m.partial[:3] %}<span class="tag warn">{{ i.skill }}</span>{% endfor %}
+{% for i in m.missing[:4] %}<span class="tag miss">{{ i.skill }}</span>{% endfor %}
+{%- endmacro %}
+
+{% macro status_tag(status, labels) -%}
+<span class="tag {{ {'shortlisted':'ok','rejected':'miss','on_hold':'warn'}.get(status, '') }}">{{ labels.get(status, status) }}</span>
+{%- endmacro %}

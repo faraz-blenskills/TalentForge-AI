@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% import "_hiring.html" as h %}
+{% block title %}{{ job.title }} - TalentForge AI{% endblock %}
+{% block content %}
+<div class="head"><div class="grow"><p class="eyebrow"><a href="/openings">&larr; Openings</a></p><h1>{{ job.title }}</h1>
+  <p class="muted">{{ [job.org_name, job.industry, job.location, job.job_type]|select|join(' · ') }}</p></div></div>
+<div class="grid g-main" style="align-items:start">
+  <div class="stack">
+    <div class="card"><h3>About the role</h3><p style="white-space:pre-line">{{ job.description or 'No description provided.' }}</p>
+      <p class="small"><b>Required:</b> {{ job.required.keys()|join(', ') }}</p>
+      {% if job.preferred %}<p class="small"><b>Preferred:</b> {{ job.preferred|join(', ') }}</p>{% endif %}
+      {% if job.min_years %}<p class="small"><b>Experience:</b> {{ '%g'|format(job.min_years) }}+ year(s)</p>{% endif %}
+      {% if job.website %}<p class="small muted">{{ job.website }}</p>{% endif %}</div>
+    {% if m %}<div class="card"><div class="row top" style="gap:22px">{{ ui.ring(m.score) }}
+        <div class="grow"><h3>Your match</h3><div>{{ h.skill_tags(m, 10) }}</div></div></div>{{ h.factor_bars(m.factors) }}</div>{% endif %}
+  </div>
+  <div class="card">
+    <h3>Apply</h3>
+    {% if applied %}<p class="muted">You have applied. Follow it under <a href="/applications"><b>Applications</b></a>.</p>
+    {% elif not resume %}<p class="muted">You need a resume first.</p><a class="btn block" href="/resumes">Add a resume</a>
+    {% else %}
+    <form method="get" action="/openings/{{ job.id }}">
+      <label for="pick">Resume</label>
+      <select id="pick" name="resume" onchange="this.form.submit()">
+        {% for r in resumes %}<option value="{{ r.id }}" {{ 'selected' if r.id == resume.id }}>{{ r.title }}</option>{% endfor %}</select>
+      <noscript><button class="btn ghost sm">Use this resume</button></noscript>
+    </form>
+    <form method="post" action="/openings/{{ job.id }}/apply">
+      <input type="hidden" name="resume_id" value="{{ resume.id }}">
+      <label class="check"><input type="checkbox" name="consent" value="1" required>
+        <span class="small">Share a copy of this resume and my email with {{ job.org_name }} for this job. I can withdraw it later.</span></label>
+      <p style="margin-top:14px"><button class="btn block" type="submit">Send application</button></p>
+    </form>
+    <p class="hint">A person at the company makes every decision. The match score is advice to them.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -278,6 +278,9 @@ def add_column_if_missing(table: str, name: str, ddl: str) -> None:
 def migrate() -> None:
     """Forward-only, idempotent changes applied after the base schema."""
     add_column_if_missing("users", "auth_uid", "TEXT")
+    # the copy of the resume a candidate chose to share when applying
+    add_column_if_missing("applications", "resume_id", "INTEGER")
+    add_column_if_missing("applications", "resume_json", "TEXT NOT NULL DEFAULT '{}'")
     with connect() as c:
         c.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_auth_uid_idx ON users(auth_uid)")
 

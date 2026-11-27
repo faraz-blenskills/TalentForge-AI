@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Shortlist - TalentForge AI{% endblock %}
+{% block content %}
+<div class="head"><div class="grow"><p class="eyebrow"><a href="/employer/jobs/{{ job.id }}">&larr; Ranked applicants</a></p>
+  <h1>Shortlist: {{ job.title }}</h1><p class="muted">People you shortlisted, with your recorded reasons.</p></div>
+  {% if items %}<a class="btn ghost sm" href="/employer/jobs/{{ job.id }}/shortlist.csv">Export CSV</a>{% endif %}</div>
+<div class="card" style="overflow-x:auto">
+  {% if items %}<table>
+    <thead><tr><th>Rank</th><th>Candidate</th><th>Match</th><th>Your reason</th><th>Decided</th></tr></thead>
+    <tbody>{% for r in items %}<tr><td>{{ r.rank }}</td><td><b>{{ r.profile.name }}</b><div class="muted small">{{ r.profile.email }}</div></td>
+      <td>{{ '%d'|format(r.match.score) }}</td><td>{{ r.reason }}</td><td class="small">{{ r.decided_at|dt }}</td></tr>{% endfor %}</tbody>
+  </table>{% else %}<p class="muted">Nobody shortlisted yet.</p>{% endif %}
+</div>
+{% endblock %}

@@ -90,6 +90,21 @@ Working end-to-end MVP of the loop defined in `../TalentForge_Phase1_Scope_and_S
 > A candidate uploads a resume and gets an **explained** employability score, skill-gap report and job matches.
 > An employer posts a job and gets a **ranked, explained** shortlist, and a human makes the final decision.
 
+## Employer side
+
+Choose **I'm hiring** at sign-up (or **Employer** on the sign-in page). An existing account keeps its role, so use a
+different email from your job-seeker account.
+
+- **Employers:** company profile, job postings with weighted required skills, ranked applicants with a blind-review
+  mode, shortlist / hold / not selected with a required private reason, shortlist CSV export.
+- **Candidates:** *Openings* lists employer postings with a match score. Applying shares a copy of the chosen resume
+  (with consent), and can be withdrawn.
+- Employers only see people who applied to their own jobs. Matching uses the skill catalogue in `app/taxonomy.py`,
+  which covers technology roles.
+
+On a Supabase database, run `python -m portal.dbtool init` once before deploying this version: it adds two columns
+to `applications`.
+
 ## Run it
 
 ```bash

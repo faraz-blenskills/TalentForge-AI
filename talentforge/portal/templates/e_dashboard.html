@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Hiring overview - TalentForge AI{% endblock %}
+{% block content %}
+<div class="head"><div class="grow"><p class="eyebrow">Hiring overview</p><h1>{{ org.name }}</h1></div>
+  <a class="btn" href="/employer/jobs/new">Post a job</a></div>
+<div class="grid g4">
+  {% for n, l in [(stats.open, 'Open jobs'), (stats.apps, 'Applicants'), (stats.pending, 'Awaiting decision'), (stats.short, 'Shortlisted')] %}
+  <div class="card tight stat"><span class="n">{{ n }}</span><div class="l">{{ l }}</div></div>
+  {% endfor %}
+</div>
+<div class="card" style="margin-top:20px">
+  <h2>Your job postings</h2>
+  {% for j in jobs %}
+  <div class="list-row" style="flex-wrap:wrap">
+    <div class="grow" style="min-width:220px"><h3>{{ j.title }}</h3>
+      <div class="muted small">{{ [j.location, j.job_type]|select|join(' · ') }} · posted {{ j.created_at[:10] }}</div></div>
+    <span class="tag {{ 'ok' if j.status == 'open' }}">{{ j.status }}</span>
+    <span class="muted small">{{ j.n_apps }} applicant(s) · {{ j.n_new }} new · {{ j.n_short }} shortlisted</span>
+    <a class="btn ghost sm" href="/employer/jobs/{{ j.id }}/edit">Edit</a>
+    <a class="btn sm" href="/employer/jobs/{{ j.id }}">Applicants</a>
+  </div>
+  {% else %}<p class="muted">No jobs yet. <a href="/employer/jobs/new"><b>Post your first job</b></a>.</p>{% endfor %}
+</div>
+{% endblock %}

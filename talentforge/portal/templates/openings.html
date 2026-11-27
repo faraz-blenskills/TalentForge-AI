@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Openings - TalentForge AI{% endblock %}
+{% block content %}
+<div class="head"><div class="grow"><p class="eyebrow">Apply directly</p><h1>Openings on TalentForge</h1>
+  <p class="muted">Jobs posted by employers here. {% if resume %}Match scores use your default resume, "{{ resume.title }}".{% else %}<a href="/resumes"><b>Add a resume</b></a> to see match scores and apply.{% endif %}</p></div></div>
+<div class="card">
+  {% for j in jobs %}
+  <div class="list-row" style="flex-wrap:wrap">
+    {% if j.score is not none %}{{ ui.ring(j.score, 'sm') }}{% endif %}
+    <div class="grow" style="min-width:220px"><h3>{{ j.title }}</h3>
+      <div class="muted small">{{ [j.org_name, j.location, j.job_type]|select|join(' · ') }}</div></div>
+    {% if j.application %}<span class="tag ok">{{ j.application.label }}</span>{% endif %}
+    <a class="btn sm {{ 'ghost' if j.application }}" href="/openings/{{ j.id }}">View</a>
+  </div>
+  {% else %}<p class="muted">No open positions yet. Check back soon, or use <a href="/jobs"><b>job agents</b></a> to search other sources.</p>{% endfor %}
+</div>
+{% endblock %}

@@ -18,6 +18,7 @@ from app import config, db
 from app.security import hash_password
 from portal import dbtool, store, supa_auth
 from portal import main as portal_main
+from portal import web as portal_web
 from portal.main import app
 from portal.resume_struct import empty_resume
 from portal.resume_score import score_resume
@@ -212,6 +213,7 @@ def fake_supabase(monkeypatch):
 
     client = supa_auth.SupabaseAuth("https://proj.supabase.co", "anon-key", httpx.MockTransport(handler))
     monkeypatch.setattr(portal_main, "supa", client)
+    monkeypatch.setattr(portal_web, "supa", client)
     portal_main._OTP_BY_EMAIL.clear()
     portal_main._OTP_BY_IP.clear()
     return state
@@ -225,7 +227,8 @@ def test_login_page_offers_google_and_code_only_when_configured(fake_supabase, m
     with TestClient(app) as c:
         page = c.get("/login")
         assert "Continue with Google" in page.text and "Email me a sign-in link" in page.text
-        monkeypatch.setattr(portal_main, "supa", supa_auth.SupabaseAuth("", ""))
+        for module in (portal_main, portal_web):
+            monkeypatch.setattr(module, "supa", supa_auth.SupabaseAuth("", ""))
         page = c.get("/login")
         assert "Continue with Google" not in page.text and 'action="/login"' in page.text
 
@@ -276,15 +279,25 @@ def test_existing_password_account_is_linked_by_verified_email(fake_supabase):
         assert _user("linked@demo.example")["id"] == uid and _user("linked@demo.example")["auth_uid"] == "g-link"
 
 
-def test_employer_accounts_cannot_use_the_candidate_portal(fake_supabase):
+def test_employer_accounts_land_on_the_employer_side(fake_supabase):
     db.run("INSERT INTO users(email, name, password_hash, role, consent_at, created_at) VALUES (?,?,?,?,?,?)",
            ("boss@demo.example", "Boss", hash_password("longenough1"), "employer", db.now(), db.now()))
     fake_supabase["users"]["c-emp"] = _session_payload(uid="g-emp", email="boss@demo.example")
     with TestClient(app) as c:
-        c.get("/auth/google")
+        c.get("/auth/google")                      # no "hiring" choice: the existing role still wins
         r = c.get("/auth/callback?code=c-emp", follow_redirects=False)
-        assert r.headers["location"] == "/login"
-        assert c.get("/dashboard", follow_redirects=False).status_code == 303
+        assert r.headers["location"] == "/employer"
+        assert c.get("/dashboard", follow_redirects=False).headers["location"] == "/employer"
+        assert c.get("/resumes", follow_redirects=False).status_code == 403
+
+
+def test_google_sign_up_can_create_an_employer(fake_supabase):
+    fake_supabase["users"]["c-new"] = _session_payload(uid="g-new-boss", email="new.boss@demo.example")
+    with TestClient(app) as c:
+        c.get("/auth/google?as=employer", follow_redirects=False)
+        r = c.get("/auth/callback?code=c-new", follow_redirects=False)
+        assert r.headers["location"] == "/employer"
+        assert _user("new.boss@demo.example")["role"] == "employer"
 
 
 def test_email_code_flow_and_attempt_limit(fake_supabase):

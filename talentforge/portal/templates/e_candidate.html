@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% import "_hiring.html" as h %}
+{% block title %}Review applicant - TalentForge AI{% endblock %}
+{% block content %}
+<div class="head"><div class="grow"><p class="eyebrow"><a href="/employer/jobs/{{ job.id }}{{ '?blind=1' if blind }}">&larr; Ranked applicants</a></p>
+  <h1>{{ label }}</h1>
+  <p class="muted">Applied for <b>{{ job.title }}</b> · {{ h.status_tag(application.status, labels) }}</p></div>
+  <a class="btn ghost sm" href="?blind={{ '0' if blind else '1' }}">{{ 'Show identity' if blind else 'Blind review' }}</a></div>
+<div class="grid g-main" style="align-items:start">
+  <div class="stack">
+    <div class="card">
+      <div class="row top" style="gap:22px">{{ ui.ring(m.score) }}
+        <div class="grow"><p class="muted small">Suggestion: <b>{{ m.recommendation }}</b> (advice only)</p><p>{{ narrative }}</p>
+          <p class="muted tiny">{{ 'Worded by Claude from the computed facts' if source == 'claude' else 'Template wording from the computed facts' }}</p></div></div>
+      <h3 style="margin-top:12px">How the score was built</h3>{{ h.factor_bars(m.factors) }}
+      <p class="hint">{{ m.method }}</p>
+    </div>
+    <div class="card">
+      <h3>Evidence for required skills</h3>
+      {% for i in m.matched + m.partial %}<div class="list-row"><span class="tag {{ 'ok' if i.status == 'matched' else 'warn' }}">{{ i.skill }}</span>
+        <div class="grow small">{{ i.evidence or i.via or 'Listed on the resume' }}</div></div>{% endfor %}
+      {% for i in m.missing %}<div class="list-row"><span class="tag miss">{{ i.skill }}</span><div class="grow muted small">No evidence found</div></div>{% endfor %}
+    </div>
+    <div class="card">
+      <h3>Shared resume</h3>
+      <p class="muted small">{{ [email, d.basics.phone, d.basics.location]|select|join(' · ') }}</p>
+      {% if d.summary %}<p>{{ d.summary }}</p>{% endif %}
+      <p class="small"><b>Experience:</b> {{ '%g'|format(years) }} year(s)</p>
+      {% for e in d.experience %}<p class="small"><b>{{ [e.role, e.company]|select|join(' | ') }}</b> {{ [e.start, e.end]|select|join(' - ') }}</p>
+        {% if e.bullets %}<ul class="small">{% for b in e.bullets %}<li>{{ b }}</li>{% endfor %}</ul>{% endif %}{% endfor %}
+      {% if d.projects %}<h3>Projects</h3>{% for p in d.projects %}<p class="small"><b>{{ p.name }}</b> {{ p.description }}</p>
+        {% if p.bullets %}<ul class="small">{% for b in p.bullets %}<li>{{ b }}</li>{% endfor %}</ul>{% endif %}{% endfor %}{% endif %}
+      {% if d.education %}<h3>Education</h3>{% for e in d.education %}<p class="small">{{ [e.degree, e.institution, e.year]|select|join(' · ') }}</p>{% endfor %}{% endif %}
+      {% if d.skills %}<h3>Skills listed</h3><p class="small">{{ d.skills|join(', ') }}</p>{% endif %}
+      {% if d.certifications %}<h3>Certifications</h3><ul class="small">{% for c in d.certifications %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+  </div>
+  <div class="card">
+    <h3>Your decision</h3>
+    <form method="post" action="/employer/applications/{{ application.id }}/decision">
+      {% if blind %}<input type="hidden" name="blind" value="1">{% endif %}
+      <label for="decision">Decision</label>
+      <select id="decision" name="decision"><option value="shortlist">Shortlist</option><option value="hold">Hold</option><option value="reject">Not selected</option></select>
+      <label for="reason">Reason (required, private to you)</label>
+      <textarea id="reason" name="reason" rows="3" required minlength="5"></textarea>
+      <label class="check"><input type="checkbox" name="share_feedback" value="1"><span class="small">If not selected, share drafted skill feedback with the candidate</span></label>
+      <p style="margin-top:14px"><button class="btn block" type="submit">Record decision</button></p>
+    </form>
+    {% if history %}<h3 style="margin-top:18px">History</h3>
+      {% for x in history %}<div class="list-row"><div class="grow small"><b>{{ x.decision }}</b> by {{ x.decider }} · suggestion was {{ x.ai_recommendation }}
+        <div class="muted">{{ x.reason }}</div><div class="muted tiny">{{ x.decided_at|dt }}</div></div></div>{% endfor %}{% endif %}
+  </div>
+</div>
+{% endblock %}

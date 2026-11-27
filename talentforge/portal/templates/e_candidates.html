@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% import "_hiring.html" as h %}
+{% block title %}Applicants - TalentForge AI{% endblock %}
+{% block content %}
+<div class="head"><div class="grow"><p class="eyebrow">Ranked applicants</p><h1>{{ job.title }}</h1>
+  <p class="muted">{{ total }} applicant(s), ranked by match. The ranking is advice; you decide.</p></div>
+  <a class="btn ghost sm" href="?blind={{ '0' if blind else '1' }}">{{ 'Show identities' if blind else 'Blind review' }}</a>
+  <a class="btn ghost sm" href="/employer/jobs/{{ job.id }}/edit">Edit job</a>
+  <form class="inline" method="post" action="/employer/jobs/{{ job.id }}/status">
+    <button class="btn ghost sm" name="status" value="{{ 'closed' if job.status == 'open' else 'open' }}">{{ 'Close job' if job.status == 'open' else 'Open job' }}</button></form>
+  <a class="btn sm" href="/employer/jobs/{{ job.id }}/shortlist">Shortlist</a>
+</div>
+{% if blind %}<div class="flash warn">Blind review is on: names, contact details and institutions are hidden.</div>{% endif %}
+{% if check.n > 1 %}<p class="muted small"><span class="tag {{ 'ok' if check.identical else 'miss' }}">{{ 'Identity check passed' if check.identical else 'Identity check failed' }}</span>
+  Ranking order {{ 'stays the same' if check.identical else 'changes' }} when names, emails and institutions are removed.</p>{% endif %}
+<div class="chips" style="margin-bottom:14px">
+  {% for v, l in [('', 'All')] + labels.items()|list %}
+  <a class="chip" style="text-decoration:none;{{ 'border-color:var(--ink)' if status_filter == v }}" href="?status={{ v }}{{ '&blind=1' if blind }}">{{ l }}</a>
+  {% endfor %}
+</div>
+<div class="card">
+  {% for r in rows %}
+  <div class="list-row" style="flex-wrap:wrap">
+    <b style="width:28px">{{ r.rank }}</b>
+    {{ ui.ring(r.match.score, 'sm') }}
+    <div class="grow" style="min-width:220px"><h3>{{ r.label }}</h3>
+      <div class="muted small">{{ '%g'|format(r.profile.experience_years) }} yr experience · {{ r.profile.projects|length }} project(s) · applied {{ r.applied_at[:10] }}</div>
+      <div>{{ h.skill_tags(r.match, 5) }}</div></div>
+    {{ h.status_tag(r.status, labels) }}
+    <a class="btn sm" href="/employer/applications/{{ r.application_id }}{{ '?blind=1' if blind }}">Review</a>
+  </div>
+  {% else %}<p class="muted">No applicants {{ 'with this status' if status_filter else 'yet' }}.</p>{% endfor %}
+</div>
+{% endblock %}
