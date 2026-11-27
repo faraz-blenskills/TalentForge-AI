@@ -99,11 +99,12 @@ different email from your job-seeker account.
   mode, shortlist / hold / not selected with a required private reason, shortlist CSV export.
 - **Candidates:** *Openings* lists employer postings with a match score. Applying shares a copy of the chosen resume
   (with consent), and can be withdrawn.
+- **Notifications:** every open posting appears under each candidate's *Notifications* tab with an unread badge,
+  including accounts created after it was posted.
 - Employers only see people who applied to their own jobs. Matching uses the skill catalogue in `app/taxonomy.py`,
   which covers technology roles.
 
-On a Supabase database, run `python -m portal.dbtool init` once before deploying this version: it adds two columns
-to `applications`.
+On a Supabase database, run `python -m portal.dbtool init` once before deploying this version: it adds any new columns.
 
 ## Run it
 

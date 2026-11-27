@@ -281,6 +281,8 @@ def migrate() -> None:
     # the copy of the resume a candidate chose to share when applying
     add_column_if_missing("applications", "resume_id", "INTEGER")
     add_column_if_missing("applications", "resume_json", "TEXT NOT NULL DEFAULT '{}'")
+    # which job postings a candidate has already been shown under Notifications
+    add_column_if_missing("users", "seen_jobs_json", "TEXT NOT NULL DEFAULT '[]'")
     with connect() as c:
         c.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_auth_uid_idx ON users(auth_uid)")
 

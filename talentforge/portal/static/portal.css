@@ -364,3 +364,11 @@ pre.raw { white-space: pre-wrap; background: #fff; border: 1px solid var(--line-
   .sa-btn .l1, .sa-btn .l2 { opacity: 0; } .sa-btn .l3 { animation: none; opacity: 1; } .sa-btn { background: var(--good); }
   .sa-done { animation: none; opacity: 1; transform: none; }
 }
+
+/* notifications */
+.badge { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: var(--signal);
+  color: #fff; font-size: .72rem; font-weight: 700; line-height: 18px; text-align: center; vertical-align: 1px; }
+@media (min-width: 721px) and (max-width: 1100px) { .nav a { padding: 8px 9px; font-size: .85rem; } .account .muted { display: none; } }
+/* the base .mobile-nav rule comes after its media query above, so switch it on again here for phones */
+@media (max-width: 720px) { .mobile-nav { display: flex; left: 6px; right: 6px; padding: 6px 2px; } .mobile-nav a { padding: 6px 5px; font-size: .72rem; white-space: nowrap; }
+  .mobile-nav .badge { margin-left: 2px; min-width: 15px; line-height: 15px; font-size: .62rem; padding: 0 3px; } }

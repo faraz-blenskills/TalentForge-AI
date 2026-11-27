@@ -38,6 +38,7 @@ def schema_sql() -> str:
         "CREATE UNIQUE INDEX IF NOT EXISTS users_auth_uid_idx ON users(auth_uid);",
         "ALTER TABLE applications ADD COLUMN IF NOT EXISTS resume_id BIGINT;",
         "ALTER TABLE applications ADD COLUMN IF NOT EXISTS resume_json TEXT NOT NULL DEFAULT '{}';",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS seen_jobs_json TEXT NOT NULL DEFAULT '[]';",
     ]
     for name, ddl in store._RESUME_MIGRATIONS:
         parts.append(f"ALTER TABLE resumes ADD COLUMN IF NOT EXISTS {name} {db.schema_to_pg(ddl)};")

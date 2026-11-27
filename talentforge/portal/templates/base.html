@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;450;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/portal.css">
+  <link rel="stylesheet" href="/static/portal.css?v=3">
   {% block head %}{% endblock %}
 </head>
 <body>
@@ -20,13 +20,14 @@
 {% else %}
   {% set links = [('/dashboard', 'Home', path == '/dashboard'), ('/resumes', 'Resumes', path.startswith('/resumes')),
                   ('/jobs', 'Jobs', path.startswith('/jobs')), ('/openings', 'Openings', path.startswith('/openings')),
-                  ('/applications', 'Applications', path.startswith('/applications'))] %}
+                  ('/applications', 'Applications', path.startswith('/applications')),
+                  ('/notifications', 'Notifications', path == '/notifications')] %}
 {% endif %}
 <header class="topbar noprint">
   <a class="brand glass-pill" href="{{ ('/employer' if hiring else '/dashboard') if user else '/' }}"><span class="brand-mark">T</span><span>Talent<b>Forge</b></span></a>
   {% if user %}
   <nav class="nav glass-pill">
-    {% for href, label, on in links %}<a class="{{ 'active' if on }}" href="{{ href }}">{{ label }}</a>{% endfor %}
+    {% for href, label, on in links %}<a class="{{ 'active' if on }}" href="{{ href }}">{{ label }}{% if href == '/notifications' and unread %}<span class="badge">{{ unread }}</span>{% endif %}</a>{% endfor %}
   </nav>
   <div class="account glass-pill">
     <span class="muted">{{ user.name.split(' ')[0] }}</span>
@@ -41,7 +42,7 @@
 </header>
 {% if user %}
 <nav class="mobile-nav glass-pill noprint">
-  {% for href, label, on in links %}<a class="{{ 'active' if on }}" href="{{ href }}">{{ 'Tracker' if label == 'Applications' else label }}</a>{% endfor %}
+  {% for href, label, on in links %}<a class="{{ 'active' if on }}" href="{{ href }}">{{ {'Applications': 'Tracker', 'Notifications': 'Alerts'}.get(label, label) }}{% if href == '/notifications' and unread %}<span class="badge">{{ unread }}</span>{% endif %}</a>{% endfor %}
 </nav>
 {% endif %}
 <main class="page {% block pageclass %}{% endblock %}">

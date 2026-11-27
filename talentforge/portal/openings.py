@@ -11,6 +11,7 @@ from . import hiring, store
 from .web import flash, render, require_user
 
 router = APIRouter(prefix="/openings")
+alerts = APIRouter()
 
 
 def _go(url: str) -> RedirectResponse:
@@ -20,6 +21,13 @@ def _go(url: str) -> RedirectResponse:
 def _score(resume: dict, job: dict, name: str) -> dict:
     profile, text = hiring.profile_from_resume(resume["data"], name)
     return match_job(profile, text, job)
+
+
+@alerts.get("/notifications", response_class=HTMLResponse)
+def notifications(request: Request, user: dict = Depends(require_user)):
+    items = hiring.notifications(user["id"])          # read the "new" flags before clearing them
+    hiring.mark_seen(user["id"])
+    return render(request, "notifications.html", items=items)
 
 
 @router.get("", response_class=HTMLResponse)
@@ -41,6 +49,7 @@ def opening(job_id: int, request: Request, user: dict = Depends(require_user)):
     job = hiring.get_open_job(job_id)
     if not job:
         raise HTTPException(404, "This job is no longer open")
+    hiring.mark_seen(user["id"], {job_id})
     chosen = request.query_params.get("resume", "")
     resume = (store.get_resume(user["id"], int(chosen)) if chosen.isdigit() else None) \
         or store.default_resume(user["id"])

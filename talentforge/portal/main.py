@@ -59,6 +59,7 @@ app.add_middleware(SessionMiddleware, secret_key=session_secret(ROOT), same_site
 app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
 app.include_router(employer.router)
 app.include_router(openings.router)
+app.include_router(openings.alerts)
 
 
 @app.exception_handler(NeedLogin)

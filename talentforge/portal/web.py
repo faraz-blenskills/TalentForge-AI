@@ -10,7 +10,7 @@ from fastapi.templating import Jinja2Templates
 
 from app import db
 
-from . import ai
+from . import ai, hiring
 from .supa_auth import supa
 
 BASE = Path(__file__).resolve().parent
@@ -71,6 +71,8 @@ def password_login_allowed() -> bool:
 
 def render(request: Request, name: str, status_code: int = 200, **ctx) -> HTMLResponse:
     ctx.setdefault("user", current_user(request))
+    user = ctx["user"]
+    ctx["unread"] = hiring.unread_count(user["id"]) if user and user["role"] == "candidate" else 0
     ctx["flashes"] = request.session.pop("flash", [])
     ctx["llm_on"] = ai.enabled()
     ctx["supa_on"] = supa.enabled

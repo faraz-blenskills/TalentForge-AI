@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Notifications - TalentForge AI{% endblock %}
+{% block content %}
+<div class="head"><div class="grow"><p class="eyebrow">Updates</p><h1>Notifications</h1>
+  <p class="muted">Every job employers post on TalentForge appears here.</p></div></div>
+<div class="card">
+  {% for j in items %}
+  <div class="list-row" style="flex-wrap:wrap">
+    <span class="tag {{ 'accent' if j.new }}">{{ 'New' if j.new else 'Seen' }}</span>
+    <div class="grow" style="min-width:220px"><h3>{{ j.org_name }} posted: {{ j.title }}</h3>
+      <div class="muted small">{{ [j.location, j.job_type]|select|join(' · ') }} · {{ j.created_at[:10] }}</div></div>
+    <a class="btn sm {{ 'ghost' if not j.new }}" href="/openings/{{ j.id }}">View job</a>
+  </div>
+  {% else %}<p class="muted">No job posts yet. New ones will show up here.</p>{% endfor %}
+</div>
+{% endblock %}

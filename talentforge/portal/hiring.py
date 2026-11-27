@@ -130,6 +130,36 @@ def get_open_job(job_id: int) -> dict | None:
     return _job(r) if r else None
 
 
+# ----------------------------------------------------------------------------- notifications
+# A notification is simply an open posting. Nothing is copied per user, so accounts created after a job was
+# posted see it too, and closing a job removes it for everyone.
+def _open_ids() -> set[int]:
+    return {r["id"] for r in db.rows("SELECT j.id FROM jobs j JOIN organisations o ON o.id=j.org_id "
+                                     "WHERE j.status='open'")}
+
+
+def _seen_ids(user_id: int) -> set[int]:
+    row = db.one("SELECT seen_jobs_json FROM users WHERE id=?", (user_id,))
+    return set(json.loads(row["seen_jobs_json"] or "[]")) if row else set()
+
+
+def unread_count(user_id: int) -> int:
+    return len(_open_ids() - _seen_ids(user_id))
+
+
+def notifications(user_id: int) -> list[dict]:
+    seen = _seen_ids(user_id)
+    return [{**j, "new": j["id"] not in seen} for j in open_jobs()]
+
+
+def mark_seen(user_id: int, job_ids: set[int] | None = None) -> None:
+    """Mark the given postings (default: every open one) as read."""
+    seen = _seen_ids(user_id)
+    wanted = _open_ids() if job_ids is None else job_ids
+    if not wanted <= seen:
+        db.run("UPDATE users SET seen_jobs_json=? WHERE id=?", (json.dumps(sorted(seen | wanted)), user_id))
+
+
 # ----------------------------------------------------------------------------- applications
 def has_applied(job_id: int, candidate_id: int) -> bool:
     return bool(db.one("SELECT 1 AS x FROM applications WHERE job_id=? AND candidate_id=?", (job_id, candidate_id)))
