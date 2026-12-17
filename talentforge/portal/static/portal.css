@@ -372,3 +372,27 @@ pre.raw { white-space: pre-wrap; background: #fff; border: 1px solid var(--line-
 /* the base .mobile-nav rule comes after its media query above, so switch it on again here for phones */
 @media (max-width: 720px) { .mobile-nav { display: flex; left: 6px; right: 6px; padding: 6px 2px; } .mobile-nav a { padding: 6px 5px; font-size: .72rem; white-space: nowrap; }
   .mobile-nav .badge { margin-left: 2px; min-width: 15px; line-height: 15px; font-size: .62rem; padding: 0 3px; } }
+
+/* ---------- admin console ---------- */
+.live-bar { display: flex; align-items: center; gap: 10px; margin: -8px 0 16px; }
+.live-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 0 rgba(47,125,79,.5); animation: pulse 2s infinite; }
+@keyframes pulse { 70% { box-shadow: 0 0 0 9px rgba(47,125,79,0); } 100% { box-shadow: 0 0 0 0 rgba(47,125,79,0); } }
+.stat .delta { color: var(--muted); font-size: .82rem; margin-top: 4px; }
+.table-wrap { overflow-x: auto; }
+.table-wrap table { min-width: 720px; }
+.chart { display: flex; align-items: flex-end; gap: 6px; height: 190px; margin-top: 14px; }
+.chart .col { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; min-width: 0; }
+.chart .stk { flex: 1; width: 100%; max-width: 34px; display: flex; flex-direction: column; justify-content: flex-end; border-radius: 8px 8px 0 0; overflow: hidden; background: rgba(20,20,19,.04); }
+.chart i.c, .legend i.c, .dot.c { background: var(--blue); } .chart i.e, .legend i.e, .dot.e { background: var(--accent); }
+.chart .stk i { display: block; width: 100%; min-height: 0; }
+.chart .lab { font-size: .68rem; color: var(--muted); margin-top: 5px; } .chart .val { font-size: .72rem; font-weight: 700; height: 14px; }
+.legend { display: flex; gap: 18px; margin-top: 12px; font-size: .85rem; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+.donut { --p: 50; width: 120px; height: 120px; border-radius: 50%; flex: none; display: grid; place-items: center; position: relative;
+  background: conic-gradient(var(--blue) calc(var(--p) * 1%), var(--accent) 0); }
+.donut::before { content: ""; position: absolute; inset: 16px; background: #fff; border-radius: 50%; }
+.donut span { position: relative; font-size: 1.7rem; font-weight: 600; }
+.hrow { display: grid; grid-template-columns: 56px 1fr 34px; gap: 10px; align-items: center; margin: 8px 0; }
+.hrow.wide { grid-template-columns: 130px 1fr 34px; }
+.hrow b { text-align: right; }

@@ -1,0 +1,36 @@
+{# shared bits for admin pages #}
+{% macro live_bar(now) %}
+<div class="live-bar noprint"><span class="live-dot" id="liveDot"></span>
+  <span class="muted small">Live data &middot; updated <b id="liveAt">{{ now }}</b></span>
+  <label class="small muted" style="display:flex;gap:6px;align-items:center;margin:0 0 0 auto;font-weight:450"><input type="checkbox" id="liveToggle" checked style="width:auto;margin:0"> Auto-refresh</label>
+</div>
+{% endmacro %}
+{% macro live_js() %}
+<script>
+(function () {
+  var box = document.getElementById('live'), q = document.getElementById('q');
+  function filter() {
+    var term = (q && q.value || '').toLowerCase().trim(), shown = 0;
+    document.querySelectorAll('#live tbody tr[data-q]').forEach(function (tr) {
+      var ok = !term || tr.getAttribute('data-q').indexOf(term) > -1; tr.style.display = ok ? '' : 'none'; if (ok) shown++;
+    });
+    var c = document.getElementById('shown'); if (c) c.textContent = shown;
+  }
+  if (q) q.addEventListener('input', filter);
+  filter();
+  var toggle = document.getElementById('liveToggle');
+  async function refresh() {
+    if (!toggle || !toggle.checked || document.hidden) return;
+    try {
+      var r = await fetch(location.href, {credentials: 'same-origin', headers: {'X-Requested-With': 'live'}});
+      if (!r.ok || r.redirected) return;
+      var doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+      var fresh = doc.getElementById('live'); if (!fresh) return;
+      box.innerHTML = fresh.innerHTML; filter();
+      var at = doc.getElementById('liveAt'); if (at) document.getElementById('liveAt').textContent = at.textContent;
+    } catch (e) {}
+  }
+  setInterval(refresh, 15000);
+})();
+</script>
+{% endmacro %}

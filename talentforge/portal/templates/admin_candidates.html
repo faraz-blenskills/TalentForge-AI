@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_admin_live.html" import live_bar, live_js %}
+{% block title %}Candidates - Admin - TalentForge AI{% endblock %}
+{% block content %}
+<div class="head"><div class="grow"><p class="eyebrow">Admin console</p><h1>Registered candidates</h1></div>
+  <a class="btn ghost sm" href="/admin/candidates.csv">Export CSV</a></div>
+{{ live_bar(now) }}
+<input id="q" type="search" placeholder="Search name, email or sign-in method" style="max-width:380px;margin-bottom:16px">
+<div id="live">
+<div class="grid g3">
+  <div class="card tight stat"><span class="n">{{ total }}</span><div class="l">Candidates registered</div></div>
+  <div class="card tight stat"><span class="n">{{ with_resume }}</span><div class="l">Have a resume</div></div>
+  <div class="card tight stat"><span class="n">{{ applied }}</span><div class="l">Have applied to a job</div></div>
+</div>
+<div class="card" style="margin-top:20px">
+  <div class="row" style="margin-bottom:10px"><h2 class="grow" style="margin:0">All candidates</h2>
+    <span class="muted small">showing <b id="shown">{{ total }}</b> of {{ total }}</span></div>
+  <div class="table-wrap"><table><thead><tr><th>#</th><th>Name</th><th>Email</th><th>Joined</th><th>Sign-in</th><th>Resumes</th><th>Best score</th><th>Applied</th><th>Agents</th><th>Last login</th></tr></thead><tbody>
+    {% for r in rows %}<tr data-q="{{ (r.name ~ ' ' ~ r.email ~ ' ' ~ r.method)|lower }}">
+      <td class="muted">{{ r.id }}</td><td><b>{{ r.name }}</b></td><td class="small">{{ r.email }}</td><td class="small">{{ r.created_at|dt }}</td>
+      <td><span class="tag">{{ r.method }}</span></td><td>{{ r.n_resumes }}</td>
+      <td>{% if r.best_score is not none %}<span class="tag {{ 'ok' if r.best_score >= 70 else 'warn' if r.best_score >= 50 else 'miss' }}">{{ r.best_score }}</span>{% else %}<span class="muted">-</span>{% endif %}</td>
+      <td>{{ r.n_apps }}</td><td>{{ r.n_agents }}</td><td class="small muted">{{ (r.last_login|dt) or 'never' }}</td></tr>
+    {% else %}<tr><td colspan="10" class="muted">No candidates have registered yet.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+</div>
+{% endblock %}
+{% block scripts %}{{ live_js() }}{% endblock %}

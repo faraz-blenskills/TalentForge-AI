@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "_admin_live.html" import live_bar, live_js %}
+{% block title %}Activity - Admin - TalentForge AI{% endblock %}
+{% block content %}
+<div class="head"><div class="grow"><p class="eyebrow">Admin console</p><h1>Activity log</h1>
+  <p class="muted">Sign-ups, sign-ins, applications and human decisions, newest first (last 300).</p></div></div>
+{{ live_bar(now) }}
+<div id="live"><div class="card">
+  <div class="row" style="margin-bottom:10px"><input id="q" type="search" placeholder="Filter by user, action or detail" style="max-width:340px">
+    <span class="muted small">showing <b id="shown">{{ events|length }}</b> of {{ events|length }}</span></div>
+  <div class="table-wrap"><table><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Reference</th><th>Detail</th></tr></thead><tbody>
+  {% for e in events %}<tr data-q="{{ ((e.actor or 'system') ~ ' ' ~ e.action ~ ' ' ~ e.detail)|lower }}"><td class="small">{{ e.created_at|dt }}</td><td class="small">{{ e.actor or 'system' }}</td><td><b>{{ e.action }}</b></td><td class="small muted">{{ e.ref }}</td><td class="small muted">{{ e.detail }}</td></tr>
+  {% else %}<tr><td colspan="5" class="muted">Nothing recorded yet.</td></tr>{% endfor %}</tbody></table></div>
+</div></div>
+{% endblock %}
+{% block scripts %}{{ live_js() }}{% endblock %}

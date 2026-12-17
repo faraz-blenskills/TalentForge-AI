@@ -22,7 +22,7 @@ from app import db
 from app.security import hash_password, session_secret, verify_password
 
 from . import agent as agent_mod
-from . import ai, employer, hiring, improve, openings, providers, store, styles, supa_auth, tailor
+from . import admin, ai, employer, hiring, improve, openings, providers, store, styles, supa_auth, tailor
 from .doc_extract import extract_text
 from .export import resume_to_docx
 from .resume_score import score_resume
@@ -46,6 +46,7 @@ async def lifespan(_app: FastAPI):
     if not ON_VERCEL or os.environ.get("RUN_DB_INIT") == "1":
         db.init_db()
         store.init()
+        admin.ensure_admin()
     if not ON_VERCEL and os.environ.get("PORTAL_AGENT_SCHEDULER", "1") != "0":
         SCHEDULER.start()
     yield
@@ -57,6 +58,7 @@ app = FastAPI(title="TalentForge Portal", lifespan=lifespan)
 app.add_middleware(SessionMiddleware, secret_key=session_secret(ROOT), same_site="lax", max_age=60 * 60 * 8,
                    https_only=_HTTPS)
 app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
+app.include_router(admin.router)
 app.include_router(employer.router)
 app.include_router(openings.router)
 app.include_router(openings.alerts)
@@ -64,6 +66,8 @@ app.include_router(openings.alerts)
 
 @app.exception_handler(NeedLogin)
 async def _need_login(request: Request, exc: NeedLogin):
+    if exc.next_url.startswith("/admin"):
+        return RedirectResponse("/admin/login", status_code=303)
     return RedirectResponse(f"/login?next={quote(exc.next_url)}", status_code=303)
 
 
@@ -164,7 +168,7 @@ def login(request: Request, email: str = Form(...), password: str = Form(...), n
         flash(request, "Incorrect email or password.", "error")
         return RedirectResponse("/login", status_code=303)
     if u["role"] not in ("candidate", "employer"):
-        flash(request, "This account cannot sign in to the portal.", "error")
+        flash(request, "Administrators sign in from the Admin login page.", "error")
         return RedirectResponse("/login", status_code=303)
     request.session["uid"] = u["id"]
     db.audit(u["id"], "login", f"user:{u['id']}")

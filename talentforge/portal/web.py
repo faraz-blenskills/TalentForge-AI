@@ -36,7 +36,8 @@ def current_user(request: Request) -> dict | None:
 
 
 def home_for(user: dict | None) -> str:
-    return "/employer" if user and user["role"] == "employer" else "/dashboard"
+    role = user["role"] if user else ""
+    return "/employer" if role == "employer" else "/admin" if role == "admin" else "/dashboard"
 
 
 def require_account(request: Request) -> dict:

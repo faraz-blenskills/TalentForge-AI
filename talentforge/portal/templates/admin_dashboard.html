@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% from "_admin_live.html" import live_bar, live_js %}
+{% block title %}Admin dashboard - TalentForge AI{% endblock %}
+{% block content %}
+<div class="head"><div class="grow"><p class="eyebrow">Admin console</p><h1>Platform dashboard</h1></div>
+  <a class="btn ghost sm" href="/admin/candidates.csv">Export candidates</a>
+  <a class="btn ghost sm" href="/admin/employers.csv">Export employers</a></div>
+{{ live_bar(s.now) }}
+<div id="live">
+<div class="grid g4">
+  <a class="card tight stat" href="/admin/candidates"><span class="n">{{ s.roles.candidate }}</span><div class="l">Registered candidates</div><div class="delta">+{{ s.new7.candidate }} in 7 days</div></a>
+  <a class="card tight stat" href="/admin/employers"><span class="n">{{ s.roles.employer }}</span><div class="l">Registered employers</div><div class="delta">+{{ s.new7.employer }} in 7 days</div></a>
+  <div class="card tight stat"><span class="n">{{ s.n_jobs }}</span><div class="l">Job postings</div><div class="delta">{{ s.jobs.get('open', 0) }} open &middot; {{ s.jobs.get('closed', 0) }} closed &middot; {{ s.jobs.get('draft', 0) }} draft</div></div>
+  <div class="card tight stat"><span class="n">{{ s.n_apps }}</span><div class="l">Applications</div><div class="delta">{{ s.n_decisions }} human decisions</div></div>
+</div>
+<div class="grid g4" style="margin-top:20px">
+  <div class="card tight stat"><span class="n">{{ s.total_users - s.roles.admin }}</span><div class="l">Total users</div></div>
+  <div class="card tight stat"><span class="n">{{ s.n_resumes }}</span><div class="l">Resumes</div><div class="delta">average score {{ s.avg_score }}</div></div>
+  <div class="card tight stat"><span class="n">{{ s.n_agents }}</span><div class="l">Job-search agents</div><div class="delta">{{ s.n_active_agents }} active &middot; {{ s.n_found }} jobs found</div></div>
+  <div class="card tight stat"><span class="n">{{ s.n_orgs }}</span><div class="l">Companies</div></div>
+</div>
+
+<div class="grid g-main" style="margin-top:20px">
+  <div class="card">
+    <h2>New registrations, last 14 days</h2>
+    <p class="muted small">Candidates and employers who created an account each day.</p>
+    <div class="chart">
+      {% for d in s.chart %}
+      <div class="col" title="{{ d.day }}: {{ d.c }} candidate(s), {{ d.e }} employer(s)">
+        <div class="stk"><i class="e" style="height:{{ d.eh }}%"></i><i class="c" style="height:{{ d.ch }}%"></i></div>
+        <span class="lab">{{ d.label }}</span><span class="val">{{ d.c + d.e or '' }}</span>
+      </div>{% endfor %}
+    </div>
+    <div class="legend"><span><i class="c"></i>Candidates</span><span><i class="e"></i>Employers</span></div>
+  </div>
+  <div class="card">
+    <h2>Who is registered</h2>
+    {% set tot = (s.roles.candidate + s.roles.employer) or 1 %}
+    <div class="row" style="gap:22px;margin-top:10px">
+      <div class="donut" style="--p:{{ (100 * s.roles.candidate / tot)|round(1) }}"><span>{{ s.roles.candidate + s.roles.employer }}</span></div>
+      <div class="stack small">
+        <div><span class="dot c"></span><b>{{ s.roles.candidate }}</b> candidates ({{ (100 * s.roles.candidate / tot)|round|int }}%)</div>
+        <div><span class="dot e"></span><b>{{ s.roles.employer }}</b> employers ({{ (100 * s.roles.employer / tot)|round|int }}%)</div>
+      </div>
+    </div>
+    <h3 style="margin-top:22px">Resume score spread</h3>
+    {% for b in s.resume_dist %}
+    <div class="hrow"><span class="small">{{ b.label }}</span><div class="bar"><i style="width:{{ b.pct }}%"></i></div><b class="small">{{ b.n }}</b></div>{% endfor %}
+  </div>
+</div>
+
+<div class="grid g3" style="margin-top:20px">
+  <div class="card">
+    <h2>Hiring pipeline</h2>
+    {% for label, n in s.funnel %}
+    <div class="hrow wide"><span class="small">{{ label }}</span><div class="bar"><i style="width:{{ (100 * n / (s.funnel[0][1] or 1))|round }}%"></i></div><b class="small">{{ n }}</b></div>{% endfor %}
+    <p class="muted small" style="margin-top:12px">Status: {% for k, v in s.apps.items() %}<span class="tag">{{ k }} {{ v }}</span>{% else %}no applications yet{% endfor %}</p>
+    <p class="muted small">Decisions: {% for k, v in s.decisions.items() %}<span class="tag accent">{{ k }} {{ v }}</span>{% else %}none yet{% endfor %}</p>
+  </div>
+  <div class="card">
+    <h2>Most applied-to jobs</h2>
+    {% for j in s.top_jobs %}
+    <div class="list-row" style="padding:10px 0"><div class="grow"><b class="clip">{{ j.title }}</b><div class="muted tiny clip">{{ j.org_name }}</div></div>
+      <span class="tag {{ 'ok' if j.status == 'open' }}">{{ j.status }}</span><b>{{ j.n_apps }}</b></div>
+    {% else %}<p class="muted">No jobs yet.</p>{% endfor %}
+  </div>
+  <div class="card">
+    <h2>Latest sign-ups</h2>
+    {% for u in s.recent_users %}
+    <div class="list-row" style="padding:10px 0"><div class="grow"><b class="clip">{{ u.name }}</b><div class="muted tiny clip">{{ u.email }}</div></div>
+      <span class="tag {{ 'accent' if u.role == 'employer' else 'ok' }}">{{ u.role }}</span><span class="muted tiny">{{ u.created_at[:10] }}</span></div>
+    {% else %}<p class="muted">No sign-ups yet.</p>{% endfor %}
+  </div>
+</div>
+
+<div class="card" style="margin-top:20px">
+  <div class="row"><h2 class="grow" style="margin:0">Recent activity</h2><a class="btn ghost sm" href="/admin/activity">Full log</a></div>
+  <div class="table-wrap"><table><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Detail</th></tr></thead><tbody>
+    {% for e in s.activity %}<tr><td class="small">{{ e.created_at|dt }}</td><td class="small">{{ e.actor or 'system' }}</td><td><b>{{ e.action }}</b></td><td class="small muted">{{ e.detail }}</td></tr>
+    {% else %}<tr><td colspan="4" class="muted">Nothing yet.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+</div>
+{% endblock %}
+{% block scripts %}{{ live_js() }}{% endblock %}
