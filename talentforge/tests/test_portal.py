@@ -251,3 +251,25 @@ def test_other_users_cannot_touch_my_resume():
         assert a.get(f"/resumes/{rid}").status_code == 200
         assert b.get(f"/resumes/{rid}").status_code == 404
         assert b.post(f"/api/resumes/{rid}", json={"data": {}}).status_code == 404
+
+
+def test_resume_list_has_delete_for_every_resume_and_it_works():
+    from fastapi.testclient import TestClient
+    from portal.main import app
+    with TestClient(app) as c:
+        _register(c, "del.resumes@demo.example")
+        for t in ("First", "Second"):
+            c.post("/resumes/new", data={"title": t})
+        page = c.get("/resumes").text
+        import re
+        ids = re.findall(r'action="/resumes/(\d+)/delete"', page)
+        assert len(ids) == 2 and "data-confirm" in page
+        r = c.post(f"/resumes/{ids[0]}/delete", follow_redirects=False)
+        assert r.status_code == 303
+        assert f"/resumes/{ids[0]}/delete" not in c.get("/resumes").text
+        assert c.get(f"/resumes/{ids[0]}").status_code == 404
+        # someone else's resume cannot be deleted
+        with TestClient(app) as other:
+            _register(other, "del.other@demo.example")
+            assert other.post(f"/resumes/{ids[1]}/delete", follow_redirects=False).status_code in (403, 404)
+        assert c.get(f"/resumes/{ids[1]}").status_code == 200

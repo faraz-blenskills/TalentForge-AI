@@ -20,7 +20,19 @@
   <form class="card" method="post" action="/resumes/upload" enctype="multipart/form-data">
     <p class="eyebrow">Option 2</p><h3>Upload an existing resume</h3>
     <p class="muted small">PDF, DOCX or TXT up to 5 MB. We read every page, section, table and bullet, show it back to you for review, then suggest what to change.</p>
-    <input type="file" name="resume" accept=".pdf,.docx,.txt">
+    <div class="dropzone" data-dropzone data-max="5242880">
+      <input class="dz-input" type="file" name="resume" accept=".pdf,.docx,.txt" aria-label="Choose a resume file">
+      <div class="dz-body">
+        <span class="dz-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></span>
+        <div><b>Drag &amp; drop your resume here</b><span>or <u>browse files</u> &middot; PDF, DOCX or TXT &middot; up to 5 MB</span></div>
+      </div>
+      <div class="dz-file" hidden>
+        <span class="dz-ext">PDF</span>
+        <div class="dz-meta"><b class="dz-name"></b><span class="dz-size"></span></div>
+        <button type="button" class="dz-clear" aria-label="Remove file">&times;</button>
+      </div>
+    </div>
+    <div class="dz-error" role="alert" hidden></div>
     <details style="margin-top:12px"><summary class="small muted" style="cursor:pointer">or paste the text</summary>
       <textarea name="pasted" rows="6" placeholder="Paste your resume text"></textarea></details>
     <label for="up_template">Template to use</label>
@@ -52,6 +64,9 @@
       <a class="btn sm" href="/resumes/{{ r.id }}/improve">Improve score</a>
       <a class="btn ghost sm" href="/resumes/{{ r.id }}/tailor">Tailor</a>
       <a class="btn ghost sm" href="/resumes/{{ r.id }}/edit">Edit</a>
+      <form class="inline" method="post" action="/resumes/{{ r.id }}/delete" style="margin-left:auto"
+            data-confirm="Delete “{{ r.title }}”?" data-confirm-text="This permanently removes the resume and its score. {% if r.is_default %}Your next best resume becomes the default. {% endif %}This cannot be undone." data-confirm-ok="Delete resume">
+        <button class="btn danger sm" type="submit" data-no-busy>Delete</button></form>
     </div>
   </div>
   {% endfor %}

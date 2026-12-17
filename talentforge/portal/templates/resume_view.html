@@ -73,7 +73,7 @@
         <a class="btn ghost sm" href="/resumes/{{ r.id }}/print" target="_blank">Print / PDF</a>
         {% if not r.is_default %}<form class="inline" method="post" action="/resumes/{{ r.id }}/default"><button class="btn ghost sm">Make default</button></form>{% endif %}
         <form class="inline" method="post" action="/resumes/{{ r.id }}/duplicate"><button class="btn ghost sm">Duplicate</button></form>
-        <form class="inline" method="post" action="/resumes/{{ r.id }}/delete" onsubmit="return confirm('Delete this resume?')"><button class="btn ghost sm">Delete</button></form>
+        <form class="inline" method="post" action="/resumes/{{ r.id }}/delete" data-confirm="Delete “{{ r.title }}”?" data-confirm-text="This permanently removes the resume and its score. This cannot be undone." data-confirm-ok="Delete resume"><button class="btn danger sm" type="submit" data-no-busy>Delete</button></form>
       </div>
     </div>
   </div>

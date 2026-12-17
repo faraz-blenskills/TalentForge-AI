@@ -18,7 +18,6 @@ h1 { font-size: clamp(2rem, 4.4vw, 3.1rem); } h2 { font-size: clamp(1.45rem, 2.6
 p { margin: 0 0 .8rem; } a { color: inherit; }
 .muted { color: var(--muted); } .small { font-size: .9rem; } .tiny { font-size: .8rem; } .right { text-align: right; }
 .eyebrow { font-size: .8rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
-.eyebrow::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 .55em 1px 0; border-radius: 99px; background: var(--accent); vertical-align: middle; }
 
 /* ---------- navigation ---------- */
 .glass-pill { background: linear-gradient(135deg, rgba(255,255,255,.78), rgba(255,255,255,.5) 55%, rgba(255,255,255,.66));
