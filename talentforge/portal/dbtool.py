@@ -21,7 +21,7 @@ from . import store
 ROOT = Path(__file__).resolve().parent.parent
 # parents before children, so foreign keys are satisfied while copying
 COPY_ORDER = ["users", "organisations", "candidate_profiles", "jobs", "applications", "decisions", "ai_results",
-              "audit_events", "narrative_cache", "resumes", "job_agents", "agent_runs", "job_results"]
+              "audit_events", "narrative_cache", "admin_messages", "admin_message_reads", "resumes", "job_agents", "agent_runs", "job_results"]
 
 
 def all_tables() -> list[str]:
@@ -39,6 +39,8 @@ def schema_sql() -> str:
         "ALTER TABLE applications ADD COLUMN IF NOT EXISTS resume_id BIGINT;",
         "ALTER TABLE applications ADD COLUMN IF NOT EXISTS resume_json TEXT NOT NULL DEFAULT '{}';",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS seen_jobs_json TEXT NOT NULL DEFAULT '[]';",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS suspended BIGINT NOT NULL DEFAULT 0;",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS suspended_at TEXT;",
     ]
     for name, ddl in store._RESUME_MIGRATIONS:
         parts.append(f"ALTER TABLE resumes ADD COLUMN IF NOT EXISTS {name} {db.schema_to_pg(ddl)};")

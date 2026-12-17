@@ -7,8 +7,8 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from app import db
 from app.matching import match_job
 
-from . import hiring, store
-from .web import flash, render, require_user
+from . import hiring, messages, store
+from .web import flash, render, require_member, require_user
 
 router = APIRouter(prefix="/openings")
 alerts = APIRouter()
@@ -24,10 +24,13 @@ def _score(resume: dict, job: dict, name: str) -> dict:
 
 
 @alerts.get("/notifications", response_class=HTMLResponse)
-def notifications(request: Request, user: dict = Depends(require_user)):
-    items = hiring.notifications(user["id"])          # read the "new" flags before clearing them
-    hiring.mark_seen(user["id"])
-    return render(request, "notifications.html", items=items)
+def notifications(request: Request, user: dict = Depends(require_member)):
+    notices = messages.inbox(user)                    # read the "new" flags before clearing them
+    items = hiring.notifications(user["id"]) if user["role"] == "candidate" else []
+    messages.mark_read(user, [n["id"] for n in notices if n["new"]])
+    if user["role"] == "candidate":
+        hiring.mark_seen(user["id"])
+    return render(request, "notifications.html", items=items, notices=notices, sender=messages.SENDER)
 
 
 @router.get("", response_class=HTMLResponse)

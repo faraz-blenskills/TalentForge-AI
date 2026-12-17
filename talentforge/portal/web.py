@@ -10,7 +10,7 @@ from fastapi.templating import Jinja2Templates
 
 from app import db
 
-from . import ai, hiring
+from . import ai, hiring, messages
 from .supa_auth import supa
 
 BASE = Path(__file__).resolve().parent
@@ -32,7 +32,11 @@ class NeedLogin(Exception):
 
 def current_user(request: Request) -> dict | None:
     uid = request.session.get("uid")
-    return db.one("SELECT id, email, name, role FROM users WHERE id=?", (uid,)) if uid else None
+    if not uid:
+        return None
+    db.ensure_upgraded()
+    u = db.one("SELECT id, email, name, role, created_at, suspended FROM users WHERE id=?", (uid,))
+    return None if not u or u["suspended"] else u          # a suspended account is signed out everywhere
 
 
 def home_for(user: dict | None) -> str:
@@ -55,6 +59,14 @@ def require_user(request: Request) -> dict:
     return u
 
 
+def require_member(request: Request) -> dict:
+    """Candidate or employer (pages every non-admin account may open, such as notifications)."""
+    u = require_account(request)
+    if u["role"] not in ("candidate", "employer"):
+        raise HTTPException(403, "This page is for job-seeker and employer accounts.")
+    return u
+
+
 def require_employer(request: Request) -> dict:
     u = require_account(request)
     if u["role"] != "employer":
@@ -73,7 +85,9 @@ def password_login_allowed() -> bool:
 def render(request: Request, name: str, status_code: int = 200, **ctx) -> HTMLResponse:
     ctx.setdefault("user", current_user(request))
     user = ctx["user"]
-    ctx["unread"] = hiring.unread_count(user["id"]) if user and user["role"] == "candidate" else 0
+    ctx["unread"] = 0
+    if user and user["role"] in ("candidate", "employer"):
+        ctx["unread"] = messages.unread_count(user) + (hiring.unread_count(user["id"]) if user["role"] == "candidate" else 0)
     ctx["flashes"] = request.session.pop("flash", [])
     ctx["llm_on"] = ai.enabled()
     ctx["supa_on"] = supa.enabled

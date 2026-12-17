@@ -118,15 +118,19 @@ def save_job(org_id: int, job_id: int | None, title: str, description: str, loca
                   "min_years, status, org_id, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)", vals + (org_id, db.now()))
 
 
+# postings of a suspended employer are hidden from candidates until the account is reactivated
+_ACTIVE_OWNER = "o.owner_id NOT IN (SELECT id FROM users WHERE suspended=1)"
+
+
 def open_jobs() -> list[dict]:
     return [_job(r) for r in db.rows(
         "SELECT j.*, o.name AS org_name FROM jobs j JOIN organisations o ON o.id=j.org_id "
-        "WHERE j.status='open' ORDER BY j.created_at DESC, j.id DESC LIMIT 100")]
+        "WHERE j.status='open' AND " + _ACTIVE_OWNER + " ORDER BY j.created_at DESC, j.id DESC LIMIT 100")]
 
 
 def get_open_job(job_id: int) -> dict | None:
     r = db.one("SELECT j.*, o.name AS org_name, o.industry, o.website FROM jobs j "
-               "JOIN organisations o ON o.id=j.org_id WHERE j.id=? AND j.status='open'", (job_id,))
+               "JOIN organisations o ON o.id=j.org_id WHERE j.id=? AND j.status='open' AND " + _ACTIVE_OWNER, (job_id,))
     return _job(r) if r else None
 
 
@@ -135,7 +139,7 @@ def get_open_job(job_id: int) -> dict | None:
 # posted see it too, and closing a job removes it for everyone.
 def _open_ids() -> set[int]:
     return {r["id"] for r in db.rows("SELECT j.id FROM jobs j JOIN organisations o ON o.id=j.org_id "
-                                     "WHERE j.status='open'")}
+                                     "WHERE j.status='open' AND " + _ACTIVE_OWNER)}
 
 
 def _seen_ids(user_id: int) -> set[int]:
@@ -237,7 +241,25 @@ def record_decision(application_id: int, decision: str, reason: str, ai_recommen
     db.run("UPDATE applications SET status=? WHERE id=?", (DECISIONS[decision], application_id))
 
 
+def purge_messages(user_id: int) -> None:
+    db.run("DELETE FROM admin_message_reads WHERE user_id=?", (user_id,))
+    db.run("DELETE FROM admin_messages WHERE audience='user' AND recipient_id=?", (user_id,))
+
+
+def delete_candidate(uid: int) -> None:
+    """Remove a job seeker and everything that belongs to them."""
+    purge_messages(uid)
+    for sql in ("DELETE FROM job_results WHERE user_id=?",
+                "DELETE FROM agent_runs WHERE agent_id IN (SELECT id FROM job_agents WHERE user_id=?)",
+                "DELETE FROM job_agents WHERE user_id=?", "DELETE FROM resumes WHERE user_id=?",
+                "DELETE FROM decisions WHERE application_id IN (SELECT id FROM applications WHERE candidate_id=?)",
+                "DELETE FROM applications WHERE candidate_id=?", "DELETE FROM candidate_profiles WHERE user_id=?",
+                "DELETE FROM users WHERE id=?"):
+        db.run(sql, (uid,))
+
+
 def delete_employer(owner_id: int) -> None:
+    purge_messages(owner_id)
     jobs = "SELECT j.id FROM jobs j JOIN organisations o ON o.id=j.org_id WHERE o.owner_id=?"
     for sql in (f"DELETE FROM decisions WHERE application_id IN (SELECT id FROM applications WHERE job_id IN ({jobs}))",
                 f"DELETE FROM applications WHERE job_id IN ({jobs})",

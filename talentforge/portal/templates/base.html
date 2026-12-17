@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;450;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/portal.css?v=4">
+  <link rel="stylesheet" href="/static/portal.css?v=5">
   {% block head %}{% endblock %}
 </head>
 <body>
@@ -16,11 +16,12 @@
 {% set is_admin = user and user.role == 'admin' %}
 {% if is_admin %}
   {% set links = [('/admin', 'Dashboard', path == '/admin'), ('/admin/candidates', 'Candidates', path.startswith('/admin/candidates')),
-                  ('/admin/employers', 'Employers', path.startswith('/admin/employers')), ('/admin/activity', 'Activity', path.startswith('/admin/activity'))] %}
+                  ('/admin/employers', 'Employers', path.startswith('/admin/employers')), ('/admin/messages', 'Messages', path.startswith('/admin/messages')), ('/admin/activity', 'Activity', path.startswith('/admin/activity'))] %}
 {% elif hiring %}
   {% set links = [('/employer', 'Overview', path != '/employer/setup' and path != '/employer/jobs/new'),
                   ('/employer/jobs/new', 'Post a job', path == '/employer/jobs/new'),
-                  ('/employer/setup', 'Company', path == '/employer/setup')] %}
+                  ('/employer/setup', 'Company', path == '/employer/setup'),
+                  ('/notifications', 'Notifications', path == '/notifications')] %}
 {% else %}
   {% set links = [('/dashboard', 'Home', path == '/dashboard'), ('/resumes', 'Resumes', path.startswith('/resumes')),
                   ('/jobs', 'Jobs', path.startswith('/jobs')), ('/openings', 'Openings', path.startswith('/openings')),

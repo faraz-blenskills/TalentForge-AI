@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Messages - Admin - TalentForge AI{% endblock %}
+{% block content %}
+<div class="head"><div class="grow"><p class="eyebrow">Admin console</p><h1>Messages</h1>
+  <p class="muted">Send a notice as <b>TalentForge Team</b>. It appears in the recipients' Notifications (with an unread badge).</p></div></div>
+<div class="grid g-edit">
+  <div class="card">
+    <h2>New message</h2>
+    <form method="post" action="/admin/messages/send" id="msgForm">
+      <label for="audience">Send to</label>
+      <select id="audience" name="audience">
+        <option value="all" {{ 'selected' if not target }}>Everyone ({{ counts.all }} users)</option>
+        <option value="candidates">All candidates ({{ counts.candidates }})</option>
+        <option value="employers">All employers ({{ counts.employers }})</option>
+        <option value="user" {{ 'selected' if target }}>One specific user</option>
+      </select>
+      <div id="whoBox" style="display:{{ 'block' if target else 'none' }}">
+        <label for="to_email">User's email</label>
+        <input id="to_email" type="text" name="to_email" list="people" autocomplete="off" placeholder="start typing an email" value="{{ target.email if target }}">
+        <datalist id="people">{% for p in people %}<option value="{{ p.email }}">{{ p.name }} ({{ p.role }})</option>{% endfor %}</datalist>
+      </div>
+      <label for="title">Title</label>
+      <input id="title" type="text" name="title" maxlength="120" required placeholder="e.g. Scheduled maintenance on Sunday">
+      <label for="body">Message</label>
+      <textarea id="body" name="body" rows="6" maxlength="2000" required placeholder="Write the notice here (up to 2000 characters)"></textarea>
+      <div class="notice-preview">Preview: <span class="team-mark">T</span> <b>TalentForge Team</b> <span class="tag ink">Official notice</span></div>
+      <p style="margin-top:14px"><button class="btn block" type="submit">Send message</button></p>
+    </form>
+  </div>
+  <div class="card">
+    <h2>Sent messages</h2>
+    {% for m in history %}
+    <div class="list-row" style="align-items:flex-start;flex-wrap:wrap">
+      <div class="grow" style="min-width:200px"><b>{{ m.title }}</b>
+        <div class="muted small" style="white-space:pre-wrap;margin:2px 0">{{ m.body[:160] }}{{ '...' if m.body|length > 160 }}</div>
+        <div class="muted tiny">{{ m.created_at|dt }} &middot; to <b>{{ m.to_email if m.audience == 'user' else m.label }}</b> &middot; {{ m.n_read }} of {{ m.reach }} read</div></div>
+      <form class="inline" method="post" action="/admin/messages/{{ m.id }}/delete" onsubmit="return confirm('Withdraw this message? Users will no longer see it.')"><button class="btn ghost sm" type="submit">Withdraw</button></form>
+    </div>
+    {% else %}<p class="muted">Nothing sent yet.</p>{% endfor %}
+  </div>
+</div>
+<script>
+(function () {
+  var a = document.getElementById('audience'), box = document.getElementById('whoBox'), f = document.getElementById('msgForm');
+  var labels = {all: 'everyone ({{ counts.all }} users)', candidates: 'all {{ counts.candidates }} candidates', employers: 'all {{ counts.employers }} employers'};
+  a.addEventListener('change', function () { box.style.display = a.value === 'user' ? 'block' : 'none'; });
+  f.addEventListener('submit', function (e) {
+    if (a.value !== 'user' && !confirm('Send this notice to ' + labels[a.value] + '?')) e.preventDefault();
+  });
+})();
+</script>
+{% endblock %}

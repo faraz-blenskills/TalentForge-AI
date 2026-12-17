@@ -396,3 +396,10 @@ pre.raw { white-space: pre-wrap; background: #fff; border: 1px solid var(--line-
 .hrow { display: grid; grid-template-columns: 56px 1fr 34px; gap: 10px; align-items: center; margin: 8px 0; }
 .hrow.wide { grid-template-columns: 130px 1fr 34px; }
 .hrow b { text-align: right; }
+.linechart { width: 100%; height: auto; margin-top: 10px; }
+.linechart .gl { stroke: var(--line-soft); stroke-width: 1; } .linechart .ax { fill: var(--muted); font-size: 10px; }
+.linechart .ln { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+.linechart .pt { fill: #fff; stroke: var(--accent); stroke-width: 2; }
+.team-mark { width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: #f3f0ee; display: inline-grid; place-items: center; font-size: .8rem; font-weight: 700; vertical-align: middle; }
+.notice.is-new { border-color: var(--accent); }
+.notice-preview { margin-top: 12px; padding: 10px 14px; border-radius: 14px; background: var(--bg); font-size: .9rem; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

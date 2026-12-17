@@ -15,14 +15,14 @@
 <div class="card" style="margin-top:20px">
   <div class="row" style="margin-bottom:10px"><h2 class="grow" style="margin:0">All employers</h2>
     <span class="muted small">showing <b id="shown">{{ total }}</b> of {{ total }}</span></div>
-  <div class="table-wrap"><table><thead><tr><th>#</th><th>Contact</th><th>Email</th><th>Company</th><th>Industry</th><th>Joined</th><th>Sign-in</th><th>Jobs (open)</th><th>Applicants</th><th>Decisions</th><th>Last login</th></tr></thead><tbody>
+  <div class="table-wrap"><table><thead><tr><th>#</th><th>Contact</th><th>Email</th><th>Company</th><th>Industry</th><th>Joined</th><th>Sign-in</th><th>Jobs (open)</th><th>Applicants</th><th>Decisions</th><th>Last login</th><th></th></tr></thead><tbody>
     {% for r in rows %}<tr data-q="{{ ((r.name or '') ~ ' ' ~ r.email ~ ' ' ~ (r.org_name or '') ~ ' ' ~ (r.industry or ''))|lower }}">
-      <td class="muted">{{ r.id }}</td><td><b>{{ r.name }}</b></td><td class="small">{{ r.email }}</td>
+      <td class="muted">{{ r.id }}</td><td><a href="/admin/users/{{ r.id }}"><b>{{ r.name }}</b></a>{% if r.suspended %} <span class="tag miss">suspended</span>{% endif %}</td><td class="small">{{ r.email }}</td>
       <td>{% if r.org_name %}<b>{{ r.org_name }}</b>{% if r.size %}<div class="muted tiny">{{ r.size }}</div>{% endif %}{% else %}<span class="tag warn">setup pending</span>{% endif %}</td>
       <td class="small">{{ r.industry or '-' }}</td><td class="small">{{ r.created_at|dt }}</td><td><span class="tag">{{ r.method }}</span></td>
       <td>{{ r.n_jobs or 0 }} <span class="muted">({{ r.n_open or 0 }})</span></td><td>{{ r.n_apps or 0 }}</td><td>{{ r.n_decisions or 0 }}</td>
-      <td class="small muted">{{ (r.last_login|dt) or 'never' }}</td></tr>
-    {% else %}<tr><td colspan="11" class="muted">No employers have registered yet.</td></tr>{% endfor %}</tbody></table></div>
+      <td class="small muted">{{ (r.last_login|dt) or 'never' }}</td><td><a class="btn ghost sm" href="/admin/users/{{ r.id }}">Profile</a></td></tr>
+    {% else %}<tr><td colspan="12" class="muted">No employers have registered yet.</td></tr>{% endfor %}</tbody></table></div>
 </div>
 </div>
 {% endblock %}

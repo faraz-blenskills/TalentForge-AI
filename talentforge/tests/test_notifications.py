@@ -31,7 +31,8 @@ def test_every_candidate_old_or_new_is_notified_of_open_posts():
 
         boss.post(f"/employer/jobs/{job_id}/status", data={"status": "closed"})
         assert "Notify Me Engineer" not in late.get("/notifications").text
-        assert boss.get("/notifications").status_code == 403
+        emp_page = boss.get("/notifications")            # employers get notices from the admin, never job posts
+        assert emp_page.status_code == 200 and "New job posts" not in emp_page.text
 
 
 def test_opening_a_job_marks_only_that_notification_read():

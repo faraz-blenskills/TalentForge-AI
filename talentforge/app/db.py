@@ -105,6 +105,22 @@ CREATE TABLE IF NOT EXISTS narrative_cache (
   source TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS admin_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  sender_id INTEGER NOT NULL,
+  audience TEXT NOT NULL,
+  recipient_id INTEGER,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS admin_message_reads (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  message_id INTEGER NOT NULL,
+  read_at TEXT NOT NULL,
+  UNIQUE(user_id, message_id)
+);
 """
 
 MODEL_VERSION = "tf-phase1-rules-v1"
@@ -283,6 +299,9 @@ def migrate() -> None:
     add_column_if_missing("applications", "resume_json", "TEXT NOT NULL DEFAULT '{}'")
     # which job postings a candidate has already been shown under Notifications
     add_column_if_missing("users", "seen_jobs_json", "TEXT NOT NULL DEFAULT '[]'")
+    # admin console: an account can be suspended (cannot sign in) without deleting its data
+    add_column_if_missing("users", "suspended", "INTEGER NOT NULL DEFAULT 0")
+    add_column_if_missing("users", "suspended_at", "TEXT")
     with connect() as c:
         c.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_auth_uid_idx ON users(auth_uid)")
 
@@ -290,6 +309,28 @@ def migrate() -> None:
 def init_db() -> None:
     exec_script(SCHEMA)
     migrate()
+
+
+_UPGRADED = False
+
+
+def ensure_upgraded() -> None:
+    """Serverless deployments skip init_db() on cold start, so a database created by an older version would
+    lack the admin-console tables/columns. One cheap column check per process, then the idempotent upgrade."""
+    global _UPGRADED
+    if _UPGRADED:
+        return
+    try:
+        if "suspended" not in table_columns("users"):
+            init_db()
+            if USE_PG:
+                with connect() as c:
+                    c.executescript(rls_sql(["admin_messages", "admin_message_reads"]))
+    except Exception:           # never take the whole site down because an upgrade could not run
+        import logging
+        logging.getLogger("talentforge").exception("database upgrade failed")
+        return
+    _UPGRADED = True
 
 
 # ----------------------------------------------------------------------------- helpers used everywhere

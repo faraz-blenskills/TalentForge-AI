@@ -15,13 +15,13 @@
 <div class="card" style="margin-top:20px">
   <div class="row" style="margin-bottom:10px"><h2 class="grow" style="margin:0">All candidates</h2>
     <span class="muted small">showing <b id="shown">{{ total }}</b> of {{ total }}</span></div>
-  <div class="table-wrap"><table><thead><tr><th>#</th><th>Name</th><th>Email</th><th>Joined</th><th>Sign-in</th><th>Resumes</th><th>Best score</th><th>Applied</th><th>Agents</th><th>Last login</th></tr></thead><tbody>
+  <div class="table-wrap"><table><thead><tr><th>#</th><th>Name</th><th>Email</th><th>Joined</th><th>Sign-in</th><th>Resumes</th><th>Best score</th><th>Applied</th><th>Agents</th><th>Last login</th><th></th></tr></thead><tbody>
     {% for r in rows %}<tr data-q="{{ (r.name ~ ' ' ~ r.email ~ ' ' ~ r.method)|lower }}">
-      <td class="muted">{{ r.id }}</td><td><b>{{ r.name }}</b></td><td class="small">{{ r.email }}</td><td class="small">{{ r.created_at|dt }}</td>
+      <td class="muted">{{ r.id }}</td><td><a href="/admin/users/{{ r.id }}"><b>{{ r.name }}</b></a>{% if r.suspended %} <span class="tag miss">suspended</span>{% endif %}</td><td class="small">{{ r.email }}</td><td class="small">{{ r.created_at|dt }}</td>
       <td><span class="tag">{{ r.method }}</span></td><td>{{ r.n_resumes }}</td>
       <td>{% if r.best_score is not none %}<span class="tag {{ 'ok' if r.best_score >= 70 else 'warn' if r.best_score >= 50 else 'miss' }}">{{ r.best_score }}</span>{% else %}<span class="muted">-</span>{% endif %}</td>
-      <td>{{ r.n_apps }}</td><td>{{ r.n_agents }}</td><td class="small muted">{{ (r.last_login|dt) or 'never' }}</td></tr>
-    {% else %}<tr><td colspan="10" class="muted">No candidates have registered yet.</td></tr>{% endfor %}</tbody></table></div>
+      <td>{{ r.n_apps }}</td><td>{{ r.n_agents }}</td><td class="small muted">{{ (r.last_login|dt) or 'never' }}</td><td><a class="btn ghost sm" href="/admin/users/{{ r.id }}">Profile</a></td></tr>
+    {% else %}<tr><td colspan="11" class="muted">No candidates have registered yet.</td></tr>{% endfor %}</tbody></table></div>
 </div>
 </div>
 {% endblock %}

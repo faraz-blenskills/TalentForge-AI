@@ -105,6 +105,9 @@ def healthz():
 
 
 # --------------------------------------------------------------------------- landing + auth
+SUSPENDED_MSG = "This account has been suspended by the TalentForge Team. Please contact support."
+
+
 def _role_choice(value: str) -> str:
     """Only these two roles can be picked at sign-up."""
     return "employer" if value == "employer" else "candidate"
@@ -163,9 +166,13 @@ def login(request: Request, email: str = Form(...), password: str = Form(...), n
     if not password_login_allowed():
         flash(request, "Password sign-in is turned off. Use Google or an email code.", "error")
         return RedirectResponse("/login", status_code=303)
+    db.ensure_upgraded()
     u = db.one("SELECT * FROM users WHERE email=?", (email.strip().lower(),))
     if not u or not verify_password(password, u["password_hash"]):
         flash(request, "Incorrect email or password.", "error")
+        return RedirectResponse("/login", status_code=303)
+    if u.get("suspended"):
+        flash(request, SUSPENDED_MSG, "error")
         return RedirectResponse("/login", status_code=303)
     if u["role"] not in ("candidate", "employer"):
         flash(request, "Administrators sign in from the Admin login page.", "error")
@@ -214,6 +221,7 @@ def _site_url(request: Request) -> str:
 
 
 def _login_with_auth_user(request: Request, au: supa_auth.AuthUser) -> bool:
+    db.ensure_upgraded()
     """Map a verified Supabase identity to our own users row (creating or linking it) and start a session.
     The "I'm hiring" choice only applies to a brand-new account; an existing account keeps its role."""
     wanted = _role_choice(request.session.get("signup_role", ""))
@@ -233,6 +241,9 @@ def _login_with_auth_user(request: Request, au: supa_auth.AuthUser) -> bool:
             db.audit(uid, "register", f"user:{uid}", f"{wanted} via supabase")
     if u["role"] not in ("candidate", "employer"):
         flash(request, "This account cannot sign in to the portal.", "error")
+        return False
+    if db.one("SELECT 1 AS x FROM users WHERE id=? AND suspended=1", (u["id"],)):
+        flash(request, SUSPENDED_MSG, "error")
         return False
     request.session.clear()                    # new session on privilege change
     request.session["uid"] = u["id"]
@@ -734,13 +745,7 @@ def delete_account(request: Request, confirm: str = Form(""), user: dict = Depen
         flash(request, "Type DELETE to confirm.", "error")
         return RedirectResponse("/settings", status_code=303)
     uid = user["id"]
-    for sql in ("DELETE FROM job_results WHERE user_id=?",
-                "DELETE FROM agent_runs WHERE agent_id IN (SELECT id FROM job_agents WHERE user_id=?)",
-                "DELETE FROM job_agents WHERE user_id=?", "DELETE FROM resumes WHERE user_id=?",
-                "DELETE FROM decisions WHERE application_id IN (SELECT id FROM applications WHERE candidate_id=?)",
-                "DELETE FROM applications WHERE candidate_id=?", "DELETE FROM candidate_profiles WHERE user_id=?",
-                "DELETE FROM users WHERE id=?"):
-        db.run(sql, (uid,))
+    hiring.delete_candidate(uid)
     db.audit(None, "account_deleted", f"user:{uid}", "candidate requested deletion of all data")
     request.session.clear()
     flash(request, "Your account and all data have been deleted.", "ok")

@@ -1,8 +1,9 @@
 {% extends "base.html" %}
-{% from "_admin_live.html" import live_bar, live_js %}
+{% from "_admin_live.html" import live_bar, live_js, line_chart %}
 {% block title %}Admin dashboard - TalentForge AI{% endblock %}
 {% block content %}
 <div class="head"><div class="grow"><p class="eyebrow">Admin console</p><h1>Platform dashboard</h1></div>
+  <a class="btn sm" href="/admin/messages">Message users</a>
   <a class="btn ghost sm" href="/admin/candidates.csv">Export candidates</a>
   <a class="btn ghost sm" href="/admin/employers.csv">Export employers</a></div>
 {{ live_bar(s.now) }}
@@ -17,7 +18,7 @@
   <div class="card tight stat"><span class="n">{{ s.total_users - s.roles.admin }}</span><div class="l">Total users</div></div>
   <div class="card tight stat"><span class="n">{{ s.n_resumes }}</span><div class="l">Resumes</div><div class="delta">average score {{ s.avg_score }}</div></div>
   <div class="card tight stat"><span class="n">{{ s.n_agents }}</span><div class="l">Job-search agents</div><div class="delta">{{ s.n_active_agents }} active &middot; {{ s.n_found }} jobs found</div></div>
-  <div class="card tight stat"><span class="n">{{ s.n_orgs }}</span><div class="l">Companies</div></div>
+  <div class="card tight stat"><span class="n">{{ s.n_orgs }}</span><div class="l">Companies</div><div class="delta">{{ s.n_suspended }} account(s) suspended</div></div>
 </div>
 
 <div class="grid g-main" style="margin-top:20px">
@@ -49,6 +50,12 @@
   </div>
 </div>
 
+<div class="card" style="margin-top:20px">
+  <div class="row"><div class="grow"><h2 style="margin:0">Resume scores over time</h2>
+    <p class="muted small" style="margin:4px 0 0">Average score of the resumes created each day, last {{ s.trend.days }} days ({{ s.trend.made }} resume(s) in this period). Overall average: <b>{{ s.avg_score }}</b>.</p></div></div>
+  {% if s.trend.made %}{{ line_chart(s.trend.chart, 'Average resume score by day') }}{% else %}<p class="muted" style="margin-top:14px">No resumes were created in this period yet.</p>{% endif %}
+</div>
+
 <div class="grid g3" style="margin-top:20px">
   <div class="card">
     <h2>Hiring pipeline</h2>
@@ -67,7 +74,7 @@
   <div class="card">
     <h2>Latest sign-ups</h2>
     {% for u in s.recent_users %}
-    <div class="list-row" style="padding:10px 0"><div class="grow"><b class="clip">{{ u.name }}</b><div class="muted tiny clip">{{ u.email }}</div></div>
+    <div class="list-row" style="padding:10px 0"><div class="grow"><a href="/admin/users/{{ u.id }}"><b class="clip">{{ u.name }}</b></a><div class="muted tiny clip">{{ u.email }}</div></div>
       <span class="tag {{ 'accent' if u.role == 'employer' else 'ok' }}">{{ u.role }}</span><span class="muted tiny">{{ u.created_at[:10] }}</span></div>
     {% else %}<p class="muted">No sign-ups yet.</p>{% endfor %}
   </div>

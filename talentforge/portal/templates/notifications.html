@@ -2,8 +2,23 @@
 {% block title %}Notifications - TalentForge AI{% endblock %}
 {% block content %}
 <div class="head"><div class="grow"><p class="eyebrow">Updates</p><h1>Notifications</h1>
-  <p class="muted">Every job employers post on TalentForge appears here.</p></div></div>
-<div class="card">
+  <p class="muted">{{ 'Notices from the TalentForge Team and every job employers post on TalentForge.' if user.role == 'candidate' else 'Notices from the TalentForge Team.' }}</p></div></div>
+{% if notices %}
+<div class="stack">
+  {% for n in notices %}
+  <div class="card notice {{ 'is-new' if n.new }}">
+    <div class="row" style="gap:10px;margin-bottom:6px">
+      <span class="team-mark">T</span><b>{{ sender }}</b><span class="tag ink">Official notice</span>
+      {% if n.new %}<span class="tag accent">New</span>{% endif %}
+      <span class="muted small" style="margin-left:auto">{{ n.created_at|dt }}</span></div>
+    <h3>{{ n.title }}</h3>
+    <p style="white-space:pre-wrap;margin:6px 0 0">{{ n.body }}</p>
+  </div>{% endfor %}
+</div>
+{% endif %}
+{% if user.role == 'candidate' %}
+<div class="card" style="margin-top:20px">
+  <h2>New job posts</h2>
   {% for j in items %}
   <div class="list-row" style="flex-wrap:wrap">
     <span class="tag {{ 'accent' if j.new }}">{{ 'New' if j.new else 'Seen' }}</span>
@@ -13,4 +28,7 @@
   </div>
   {% else %}<p class="muted">No job posts yet. New ones will show up here.</p>{% endfor %}
 </div>
+{% elif not notices %}
+<div class="card"><p class="muted">No notices yet. Messages from the TalentForge Team will appear here.</p></div>
+{% endif %}
 {% endblock %}

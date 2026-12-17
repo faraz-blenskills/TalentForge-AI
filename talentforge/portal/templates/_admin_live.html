@@ -1,4 +1,12 @@
 {# shared bits for admin pages #}
+{% macro line_chart(c, label) %}
+<svg class="linechart" viewBox="0 0 {{ c.w }} {{ c.h }}" role="img" aria-label="{{ label }}">
+  {% for g in c.grid %}<line x1="{{ c.left }}" x2="{{ c.right }}" y1="{{ g.y }}" y2="{{ g.y }}" class="gl"/><text x="{{ c.left - 6 }}" y="{{ g.y + 4 }}" text-anchor="end" class="ax">{{ g.label }}</text>{% endfor %}
+  {% for sg in c.segs %}<polyline points="{{ sg }}" class="ln"/>{% endfor %}
+  {% for d in c.dots %}<circle cx="{{ d.x }}" cy="{{ d.y }}" r="3.6" class="pt"><title>{{ d.label }}: {{ d.v }}</title></circle>{% endfor %}
+  {% for x in c.xl %}<text x="{{ x.x }}" y="{{ c.h - 7 }}" text-anchor="middle" class="ax">{{ x.label }}</text>{% endfor %}
+</svg>
+{% endmacro %}
 {% macro live_bar(now) %}
 <div class="live-bar noprint"><span class="live-dot" id="liveDot"></span>
   <span class="muted small">Live data &middot; updated <b id="liveAt">{{ now }}</b></span>
