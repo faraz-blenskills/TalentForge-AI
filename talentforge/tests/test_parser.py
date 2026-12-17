@@ -355,3 +355,52 @@ def test_builder_creation_with_template_choice():
                                                          "accent": "#7a1f2b"})
             assert saved.status_code == 200
             assert "t-classic" in c.get(f"/resumes/{rid}").text
+
+
+# ----------------------------------------------------------------------------- skills and punctuation
+from portal.resume_parser import parse_document, tidy_text
+
+
+def test_languages_line_is_programming_skills_not_a_section():
+    r, _ = parse_document(
+        "Sara K\nsara@x.com\n\nTECHNICAL SKILLS\nLanguages: Python, Java, C++, SQL (MySQL, PostgreSQL), JavaScript.\n"
+        "Frameworks & Libraries: React.js, Node.js, Django/Flask, TensorFlow\nTools: Git, Docker; VS Code\n"
+        "Soft Skills: Communication, Problem-solving\n")
+    for s in ("Python", "Java", "C++", "JavaScript", "React.js", "Node.js", "TensorFlow", "Git", "Docker", "VS Code",
+              "Communication", "Problem-solving"):
+        assert s in r["skills"], s
+    assert not any(":" in s for s in r["skills"])
+    assert not r["extras"]
+
+
+def test_spoken_languages_stay_out_of_skills():
+    r, _ = parse_document("A B\na@b.co\n\nSKILLS\nPython, Go, SQL, Docker, Git, AWS\nLanguages known: English, Hindi, Marathi\n")
+    assert "Hindi" not in r["skills"] and "Python" in r["skills"]
+    assert {"title": "Languages", "items": ["English, Hindi, Marathi"]} in r["extras"]
+
+
+def test_dash_labels_bullet_lists_and_and_pairs():
+    r, _ = parse_document("A B\na@b.co\n\nSKILLS\n• Python • Java • HTML/CSS\n• Communication Skills\n• Power BI and Tableau\n"
+                          "Programming Languages - Python, C, C++\nDatabases - MySQL, MongoDB\n")
+    assert {"Power BI", "Tableau", "C", "C++", "MySQL", "MongoDB", "Python"} <= set(r["skills"])
+    assert not any(" - " in s for s in r["skills"])
+
+
+def test_long_inline_skills_line_is_not_dropped():
+    long = ", ".join(["Python", "Java", "SQL", "Docker", "Kubernetes", "AWS", "Terraform", "Jenkins", "Git", "Linux", "Redis", "Kafka", "Nginx", "MongoDB"])
+    r, _ = parse_document(f"A B\na@b.co\n\nSKILLS: {long}\n\nEDUCATION\nB.Tech, Some University, 2025\n")
+    assert len(long) > 90 and {"Kafka", "Terraform", "Redis"} <= set(r["skills"])
+
+
+def test_summary_has_no_stray_punctuation():
+    r, _ = parse_document("A B\na@b.co\n\nSummary:  . Backend developer , skilled in Python ,Go ;; and AWS !!! ..\n\nSKILLS\nPython\n")
+    assert r["summary"] == "Backend developer, skilled in Python, Go; and AWS!"
+    assert tidy_text("  - , Led a team of 5 .. ") == "Led a team of 5."
+    assert tidy_text("Built Node.js and .NET apps") == "Built Node.js and .NET apps"
+    assert tidy_text("Cut cost by 1,000 , saved 3.5 hrs") == "Cut cost by 1,000, saved 3.5 hrs"
+
+
+def test_thin_skills_section_is_topped_up_from_resume_text():
+    r, rep = parse_document("A B\na@b.co\n\nSKILLS\nTeamwork\n\nPROJECTS\nChat app\n- Built with Python and Docker on AWS using PostgreSQL\n")
+    assert {"python", "docker"} <= {s.lower() for s in r["skills"]}
+    assert any("skills section was short" in w for w in rep["warnings"])

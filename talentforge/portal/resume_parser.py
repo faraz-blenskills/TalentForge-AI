@@ -114,16 +114,18 @@ def classify_heading(line: str, allow_inline: bool = True) -> tuple[str, str, st
     if len(gap) >= 2 and all(re.fullmatch(r"\(?\d+\)?|\d+\s*(?:yrs?|years?|mos?|months?)\b.*", g.strip(), re.I)
                              for g in gap[1:]):
         raw = gap[0].strip()
-    if not raw or len(raw) > 90 or is_bullet(raw):
+    if not raw or is_bullet(raw):
         return None
     inline_rest = ""
     head = raw
     if ":" in raw and allow_inline:
         left, right = raw.split(":", 1)
         if right.strip() and _norm_heading(left) in _INLINE_OK and len(left.split()) <= 4:
-            head, inline_rest = left, right.strip()
+            head, inline_rest = left, right.strip()       # "SKILLS: Python, SQL, ..." may be any length
         elif right.strip():
             return None
+    if len(head) > 90:
+        return None
     head = head.strip(" :-–—_=*#|.")
     words = head.split()
     if not words or len(words) > 7 or re.search(r"\d", head) or "@" in head:
@@ -286,6 +288,101 @@ def split_sections(lines: list[str]) -> tuple[list[str], list[dict]]:
     return [l for l in header], sections
 
 
+# --------------------------------------------------------------------------------------- tidy text
+_LEAD_JUNK = re.compile(r"^[\s.,;:|/\\\-–—•*>~_=#]+")
+_TRAIL_JUNK = re.compile(r"[\s,;:|/\\\-–—•*>~_=#]+$")
+_SUMMARY_LABEL = re.compile(r"^(?:professional\s+|career\s+|executive\s+)?(?:summary|objective|profile|about\s+me|overview)\s*[:\-–—]\s*", re.I)
+
+
+def tidy_text(text: str, summary: bool = False) -> str:
+    """Remove stray punctuation left over from PDF/Word layout: ' ,', ';;', '!!!', leading '.' or '|', etc."""
+    t = re.sub(r"\s+", " ", str(text or "")).strip()
+    if not t:
+        return ""
+    t = re.sub(r"\(\s*\)|\[\s*\]", " ", t)                       # empty brackets
+    t = re.sub(r"\s+([,;:!?])", r"\1", t)                          # space before , ; : ! ?
+    t = re.sub(r"(?<!\.)\.{2}(?!\.)", ".", t)                      # .. -> .
+    t = re.sub(r"\s+\.(?=\s|$)", ".", t)                           # space before a full stop
+    t = re.sub(r"([,;:])(?:\s*[,;:])+", r"\1", t)                  # ,, ;; ,; -> one
+    t = re.sub(r"([!?])\1+", r"\1", t)                            # !!! -> !
+    t = re.sub(r"([!?])\s*\.+(?=\s|$)", r"\1", t)                  # "!." / "! .." -> "!"
+    t = re.sub(r"\.{4,}", "...", t)
+    t = re.sub(r"(?<=[A-Za-z]),(?=[A-Za-z])", ", ", t)              # Python,Java -> Python, Java
+    t = re.sub(r"(?<=[A-Za-z]);(?=[A-Za-z])", "; ", t)
+    t = re.sub(r"(?<=[a-z])\.(?=[A-Z][a-z])", ". ", t)             # end.Next -> end. Next
+    t = re.sub(r"\s{2,}", " ", t)
+    if summary:
+        for _ in range(2):
+            t = _SUMMARY_LABEL.sub("", _LEAD_JUNK.sub("", t))
+    t = _LEAD_JUNK.sub("", t)
+    t = _TRAIL_JUNK.sub("", t)
+    if t.count("(") > t.count(")"):
+        t = t.replace("(", "", 1) if ")" not in t else t
+    if t.count(")") > t.count("("):
+        t = t.replace(")", "", 1) if "(" not in t else t
+    t = t.strip()
+    return t[:1].upper() + t[1:] if summary and t[:1].islower() else t
+
+
+SPOKEN_LANGUAGES = {
+    "english", "hindi", "marathi", "gujarati", "tamil", "telugu", "kannada", "malayalam", "bengali", "bangla",
+    "punjabi", "urdu", "odia", "oriya", "assamese", "konkani", "sindhi", "nepali", "sanskrit", "french", "german",
+    "spanish", "japanese", "chinese", "mandarin", "cantonese", "arabic", "russian", "portuguese", "italian",
+    "korean", "dutch", "turkish", "persian", "farsi", "thai", "vietnamese", "indonesian", "malay", "swedish"}
+_PROFICIENCY = r"(?:native|fluent|fluency|proficient|proficiency|professional|bilingual|basic|conversational|intermediate|advanced|beginner|working|elementary|read|write|speak|spoken|written)"
+
+
+def _is_spoken(item: str) -> bool:
+    base = re.sub(r"\(.*?\)|[-–—:].*$", "", item).strip().lower()
+    base = re.sub(rf"\b{_PROFICIENCY}\b", "", base).strip()
+    return base in SPOKEN_LANGUAGES
+
+
+_ALIAS: dict[str, str] | None = None
+
+
+def _alias_map() -> dict[str, str]:
+    """lower-case alias -> canonical skill name, from the platform skill taxonomy."""
+    global _ALIAS
+    if _ALIAS is None:
+        try:
+            from app.taxonomy import build_alias_index
+            _ALIAS = {a: c for a, c in build_alias_index()}
+        except Exception:
+            _ALIAS = {}
+    return _ALIAS
+
+
+_SKILL_PREFIX = re.compile(r"^(?:proficient(?:\s+in)?|proficiency\s+in|knowledge\s+of|good\s+knowledge\s+of|working\s+knowledge\s+of|"
+                           r"strong\s+knowledge\s+of|experience\s+(?:in|with)|hands[- ]on\s+(?:experience\s+)?(?:in|with)|"
+                           r"familiar(?:ity)?\s+with|expertise\s+in|skilled\s+in|well\s+versed\s+in|exposure\s+to|and|&|also)\s+", re.I)
+_SKILL_LEVEL = re.compile(r"\s*(?:[-–—:]\s*|\(\s*)(?:beginner|basic|intermediate|advanced|expert|proficient|familiar|"
+                          r"fluent|good|strong|working|\d+(?:\.\d+)?\+?\s*(?:yrs?|years?|months?|mos?))\b[^)]*\)?\s*$", re.I)
+
+
+def clean_skill(item: str) -> str:
+    it = re.sub(r"\s+", " ", item).strip().strip("\"'`“”‘’")
+    it = _LEAD_JUNK.sub("", it)
+    it = _SKILL_PREFIX.sub("", it) if len(it.split()) <= 6 else it
+    it = _SKILL_LEVEL.sub("", it)
+    it = re.sub(r"\s*\b(?:etc|etc\.|and more|and others)\.?$", "", it, flags=re.I)
+    it = _TRAIL_JUNK.sub("", it).rstrip(".")
+    if it.count("(") > it.count(")"):
+        it = it.replace("(", " ", 1) if ")" not in it else it + ")"
+    if it.count(")") > it.count("("):
+        it = it.replace(")", "", 1)
+    it = re.sub(r"\s+", " ", it).strip()
+    return it
+
+
+def _split_and(item: str) -> list[str]:
+    """'Power BI and Tableau' -> two skills, but only when each side is a known skill."""
+    parts = [p.strip() for p in re.split(r"\s+(?:and|&)\s+", item) if p.strip()]
+    if len(parts) >= 2 and all(p.lower() in _alias_map() for p in parts):
+        return parts
+    return [item]
+
+
 # --------------------------------------------------------------------------------------- field parsers
 def _split_items(text: str) -> list[str]:
     """Split a run-on list on bullets, semicolons, pipes, 3+ spaces and top-level commas."""
@@ -312,38 +409,78 @@ def _split_commas(text: str) -> list[str]:
     return [p.strip(" .-") for p in out if p.strip(" .-")]
 
 
-def parse_skills(lines: list[str]) -> tuple[list[str], list[str]]:
+_LABEL_COLON = re.compile(r"^([A-Za-z][A-Za-z0-9 &/+\-]{1,38}):\s*(.+)$")
+_LABEL_DASH = re.compile(r"^([A-Za-z][A-Za-z &/+]{1,38}?)\s+[-–—]\s+(.+)$")
+_SPOKEN_LABEL = re.compile(r"^(?:languages?(?:\s+(?:known|spoken|proficiency))?|known\s+languages|spoken\s+languages|"
+                           r"language\s+proficiency)$", re.I)
+
+
+def parse_skills_ex(lines: list[str]) -> tuple[list[str], list[str], list[str]]:
+    """Return (skills, leftover sentences, spoken languages)."""
     skills: list[str] = []
     leftovers: list[str] = []
+    spoken: list[str] = []
     seen: set[str] = set()
     body = [l for l in lines if l.strip()]
+
+    def add(item: str, to_spoken: bool = False):
+        c = clean_skill(item)
+        if not c or (len(c) == 1 and c.lower() not in ("c", "r")) or not re.search(r"[A-Za-z0-9]", c):
+            return
+        if len(c) > 48:
+            leftovers.append(tidy_text(c))
+            return
+        if len(c.split()) > 6:
+            leftovers.append(tidy_text(c))
+            return
+        bucket, keys = (spoken, {x.lower() for x in spoken}) if to_spoken else (skills, seen)
+        if c.lower() not in keys:
+            bucket.append(c)
+            if not to_spoken:
+                seen.add(c.lower())
+
     for idx, ln in enumerate(body):
         s = strip_bullet(ln)
         if not s:
             continue
         # a short label on its own line followed by a multi-item row is a category name, not a skill
         nxt = strip_bullet(body[idx + 1]) if idx + 1 < len(body) else ""
-        if (nxt and len(s.split()) <= 4 and not re.search(r"[,;|:" + BUL + r"]|\s{3,}", s)
+        if (nxt and not is_bullet(ln) and len(s.split()) <= 4 and not re.search(r"[,;|:" + BUL + r"]|\s{3,}", s)
+                and s.lower() not in _alias_map() and len(_split_and(s)) == 1
                 and (len(_split_items(nxt)) >= 2 or len(_split_commas(nxt)) >= 2)):
             continue
-        label_split = re.match(r"^([A-Za-z][A-Za-z &/+\-]{1,38}):\s*(.+)$", s)
-        if label_split:
-            s = label_split.group(2)
+        label = ""
+        m = _LABEL_COLON.match(s)
+        if m and not re.search(r"https?$", m.group(1), re.I):
+            label, s = m.group(1), m.group(2)
+        else:
+            m = _LABEL_DASH.match(s)
+            if m and len(m.group(1).split()) <= 4 and m.group(1).lower() not in _alias_map() \
+                    and re.search(r"[,;|/]|\s{3,}|\sand\s", m.group(2)):
+                label, s = m.group(1), m.group(2)
+            else:
+                # table rows arrive as "Languages   Python, Java, C++": first cell is the category
+                cells = re.split(r"\s{3,}", s, maxsplit=1)
+                if (len(cells) == 2 and len(cells[0].split()) <= 3 and "," not in cells[0]
+                        and cells[0].lower() not in _alias_map() and re.search(r"[,;|]", cells[1])):
+                    label, s = cells[0], cells[1]
+        is_spoken_row = bool(label and _SPOKEN_LABEL.match(label.strip()))
         for chunk in _split_items(s):
             for item in _split_commas(chunk):
                 item = item.strip()
-                if not item or len(item) > 48:
-                    if item:
-                        leftovers.append(item)
+                if not item:
                     continue
-                if len(item.split()) > 6:
-                    leftovers.append(item)
+                if is_spoken_row and _is_spoken(item):
+                    add(re.sub(r"\s*[-–—:].*$", "", item) if not re.search(r"\(", item) else item, to_spoken=True)
                     continue
-                key = item.lower()
-                if key not in seen:
-                    seen.add(key)
-                    skills.append(item)
-    return skills, leftovers
+                for piece in _split_and(item):
+                    add(piece)
+    return skills, leftovers, spoken
+
+
+def parse_skills(lines: list[str]) -> tuple[list[str], list[str]]:
+    sk, left, _ = parse_skills_ex(lines)
+    return sk, left
 
 
 def parse_experience(lines: list[str]) -> list[dict]:
@@ -649,9 +786,16 @@ def parse_document(text: str, fallback_name: str = "") -> tuple[dict, dict]:
     leftovers: list[str] = []
     detected: list[dict] = []
 
+    spoken: list[str] = []
     for sec in sections:
         key, body = sec["key"], [l for l in sec["lines"]]
         content = [l for l in body if l]
+        # "Languages: Python, Java, C++" is a programming-skills line, not the spoken-languages section
+        if key == "extras" and sec["title"].strip(" :").lower() in ("languages", "language") and content:
+            first = [x for ln in content[:1] for c in _split_items(strip_bullet(ln)) for x in _split_commas(c)]
+            if first and sum(_is_spoken(x) for x in first) < len(first) / 2:
+                key = "skills"
+                sec = dict(sec, key="skills", title="Skills")
         detected.append({"key": key, "title": sec["title"], "lines": len(content)})
         if not content:
             continue
@@ -659,11 +803,12 @@ def parse_document(text: str, fallback_name: str = "") -> tuple[dict, dict]:
             para = " ".join(strip_bullet(l) for l in content)
             resume["summary"] = (resume["summary"] + " " + para).strip() if resume["summary"] else para
         elif key == "skills":
-            sk, left = parse_skills(content)
+            sk, left, sp = parse_skills_ex(content)
             for s in sk:
                 if s.lower() not in {x.lower() for x in resume["skills"]}:
                     resume["skills"].append(s)
             leftovers += left
+            spoken += [x for x in sp if x.lower() not in {y.lower() for y in spoken}]
         elif key == "experience":
             resume["experience"] += parse_experience(content)
         elif key == "education":
@@ -681,7 +826,36 @@ def parse_document(text: str, fallback_name: str = "") -> tuple[dict, dict]:
         resume["summary"] = " ".join(hdr["summary_lines"])[:1200]
     # unclassified skill-like sentences are kept, not lost
     if leftovers:
-        resume["extras"].append({"title": "Additional skills and notes", "items": leftovers[:20]})
+        resume["extras"].append({"title": "Additional skills and notes", "items": [x for x in leftovers if x][:20]})
+    if spoken:
+        resume["extras"].append({"title": "Languages", "items": [", ".join(spoken)]})
+
+    # remove stray punctuation left by the PDF / Word layout, in every text field
+    resume["summary"] = tidy_text(resume["summary"], summary=True)[:1500]
+    resume["basics"]["headline"] = tidy_text(resume["basics"]["headline"])
+    for e in resume["experience"]:
+        e["bullets"] = [t for t in (tidy_text(b) for b in e["bullets"]) if t]
+    for pr in resume["projects"]:
+        pr["bullets"] = [t for t in (tidy_text(b) for b in pr["bullets"]) if t]
+        pr["description"] = tidy_text(pr["description"])
+    resume["certifications"] = [t for t in (tidy_text(x) for x in resume["certifications"]) if t]
+    for ex in resume["extras"]:
+        ex["items"] = [t for t in (tidy_text(x) for x in ex["items"]) if t]
+    resume["extras"] = [ex for ex in resume["extras"] if ex["items"]]
+
+    # a thin skills list is topped up with skills the platform recognises elsewhere in the resume text
+    added_skills = 0
+    if len(resume["skills"]) < 6:
+        try:
+            from app.parsing import _find_skills
+            have = {x.lower() for x in resume["skills"]}
+            for f in _find_skills(text)[:30]:
+                if f["name"].lower() not in have and len(resume["skills"]) < 30:
+                    resume["skills"].append(f["name"])
+                    have.add(f["name"].lower())
+                    added_skills += 1
+        except Exception:
+            pass
 
     warnings: list[str] = []
     if not sections:
@@ -697,6 +871,9 @@ def parse_document(text: str, fallback_name: str = "") -> tuple[dict, dict]:
                 if k == "experience" and any(d["key"] == "projects" for d in detected):
                     continue
                 warnings.append(f"No {label} section was found.")
+    if added_skills:
+        warnings.append(f"Your skills section was short, so {added_skills} skill(s) named elsewhere in your resume were added. "
+                        "Check them in the builder.")
     if not resume["basics"]["email"]:
         warnings.append("No email address was found.")
     if not resume["basics"]["phone"]:
